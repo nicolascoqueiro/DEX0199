@@ -1,5 +1,7 @@
 # Casos de Uso Cobertos no MVP
 
+> Diagramas UML de casos de uso: [uml/](uml/README.md)
+
 | Caso de Uso | Onde Executar | Regra Principal |
 | :--- | :--- | :--- |
 | Autenticação por crachá NFC | Kiosk (CYD) | Sessão com TTL deslizante; crachás inativos/desconhecidos são bloqueados e auditados. |

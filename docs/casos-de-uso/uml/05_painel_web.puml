@@ -1,0 +1,51 @@
+@startuml 05_painel_web
+title DEX0199 - Administracao pelo Painel Web
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+actor "Administrador" as Adm
+actor "Terminal Kiosk\n(ESP32 CYD)" as CYD <<sistema>>
+actor "Estacao Optica\n(ESP32-S3)" as S3 <<sistema>>
+
+rectangle "Servidor Local + Painel Web" {
+  usecase "Autenticar no painel\n(HTTP Basic)" as UC_Auth
+  usecase "Gerenciar usuarios e crachas" as UC_Usr
+  usecase "Gerenciar tipos e estoque" as UC_Tipo
+  usecase "Gerenciar itens individuais" as UC_Item
+  usecase "Acompanhar emprestimos\ne devolver manualmente" as UC_Emp
+  usecase "Resolver ocorrencias\n(retornar / dar baixa)" as UC_Oco
+  usecase "Cancelar aula aberta" as UC_Aula
+  usecase "Ver historico e conferencias" as UC_Hist
+  usecase "Reconhecer alertas de auditoria" as UC_Alerta
+  usecase "Configurar TTLs e prazos" as UC_Cfg
+  usecase "Baixar backup do banco" as UC_Bkp
+  usecase "Simular leitura de QR" as UC_Sim
+  usecase "Monitorar dispositivos" as UC_Mon
+  usecase "Enviar heartbeat" as UC_HB
+}
+
+Adm --> UC_Usr
+Adm --> UC_Tipo
+Adm --> UC_Item
+Adm --> UC_Emp
+Adm --> UC_Oco
+Adm --> UC_Aula
+Adm --> UC_Hist
+Adm --> UC_Alerta
+Adm --> UC_Cfg
+Adm --> UC_Bkp
+Adm --> UC_Sim
+Adm --> UC_Mon
+CYD --> UC_HB
+S3 --> UC_HB
+
+UC_Usr ..> UC_Auth : <<include>>
+UC_Tipo ..> UC_Auth : <<include>>
+UC_Item ..> UC_Auth : <<include>>
+UC_Emp ..> UC_Auth : <<include>>
+UC_Oco ..> UC_Auth : <<include>>
+UC_Cfg ..> UC_Auth : <<include>>
+UC_Bkp ..> UC_Auth : <<include>>
+UC_Mon ..> UC_HB : <<include>>
+@enduml
