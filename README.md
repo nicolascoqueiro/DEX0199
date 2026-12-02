@@ -27,6 +27,39 @@ Em vez de guardar dados apenas na RAM da placa, o MVP integra **as duas ESP32** 
 
 ---
 
+## Casos de Uso (UML)
+
+Fontes PlantUML e detalhes dos atores em [docs/casos-de-uso/uml/](docs/casos-de-uso/uml/README.md).
+
+### Visão geral
+![Visão geral dos casos de uso](docs/casos-de-uso/uml/01_visao_geral.svg)
+
+<details>
+<summary><b>Empréstimo e devolução</b></summary>
+
+![Empréstimo e devolução](docs/casos-de-uso/uml/02_emprestimo.svg)
+</details>
+
+<details>
+<summary><b>Gestão de aula</b></summary>
+
+![Gestão de aula](docs/casos-de-uso/uml/03_aula.svg)
+</details>
+
+<details>
+<summary><b>Inventário, cadastro e ocorrências</b></summary>
+
+![Inventário, cadastro e ocorrências](docs/casos-de-uso/uml/04_inventario_ocorrencias.svg)
+</details>
+
+<details>
+<summary><b>Administração pelo painel web</b></summary>
+
+![Painel web](docs/casos-de-uso/uml/05_painel_web.svg)
+</details>
+
+---
+
 ## Como Colocar Tudo para Funcionar (Passo a Passo)
 
 ### 1. Subir o Servidor Local e o Banco SQLite

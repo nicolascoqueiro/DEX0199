@@ -1,0 +1,45 @@
+@startuml 04_inventario_ocorrencias
+title DEX0199 - Inventario, Cadastro e Ocorrencias
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+actor "Professor" as Prof
+actor "Monitor" as Mon
+actor "Estacao Optica\n(ESP32-S3)" as S3 <<sistema>>
+
+rectangle "Terminal Kiosk (CYD)" {
+  usecase "Consultar inventario\n(lista paginada)" as UC_Lista
+  usecase "Consultar item por leitura" as UC_Cons
+  usecase "Cadastrar item individual" as UC_Cad
+  usecase "Selecionar tipo de item" as UC_Tipo
+  usecase "Registrar ocorrencia" as UC_Oco
+  usecase "Danificado" as UC_Dan
+  usecase "Perdido / Furto" as UC_Perd
+  usecase "Encontrado" as UC_Enc
+  usecase "Conferir inventario" as UC_Conf
+  usecase "Registrar faltantes" as UC_Falt
+  usecase "Ler QR Code" as UC_QR
+}
+
+Prof --> UC_Lista
+Prof --> UC_Cad
+Prof --> UC_Oco
+Prof --> UC_Conf
+Mon --> UC_Lista
+Mon --> UC_Cad
+Mon --> UC_Oco
+Mon --> UC_Conf
+S3 --> UC_QR
+
+UC_Cons ..> UC_Lista : <<extend>>
+UC_Cad ..> UC_Tipo : <<include>>
+UC_Dan --|> UC_Oco
+UC_Perd --|> UC_Oco
+UC_Enc --|> UC_Oco
+UC_Conf ..> UC_Falt : <<include>>\n[ao encerrar]
+UC_QR ..> UC_Cad : <<extend>>
+UC_QR ..> UC_Oco : <<extend>>
+UC_QR ..> UC_Conf : <<extend>>
+UC_QR ..> UC_Cons : <<extend>>
+@enduml

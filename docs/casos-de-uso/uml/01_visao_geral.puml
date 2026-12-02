@@ -1,0 +1,44 @@
+@startuml 01_visao_geral
+title DEX0199 - Visao Geral dos Casos de Uso
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+actor "Professor\n(Docente)" as Prof
+actor "Monitor" as Mon
+actor "Administrador" as Adm
+actor "Estacao Optica\n(ESP32-S3)" as S3 <<sistema>>
+
+rectangle "Sistema DEX0199" {
+  usecase "Autenticar por cracha NFC" as UC_Login
+  usecase "Emprestar / Devolver item" as UC_Emp
+  usecase "Gerir aula (experiencia)" as UC_Aula
+  usecase "Cadastrar item" as UC_Cad
+  usecase "Consultar inventario" as UC_Inv
+  usecase "Registrar ocorrencia" as UC_Oco
+  usecase "Conferir inventario" as UC_Conf
+  usecase "Ler QR Code do item" as UC_QR
+  usecase "Administrar pelo painel web" as UC_Painel
+}
+
+Mon --|> Prof : <<restrito>>
+Prof --> UC_Login
+Prof --> UC_Emp
+Prof --> UC_Aula
+Prof --> UC_Cad
+Prof --> UC_Inv
+Prof --> UC_Oco
+Prof --> UC_Conf
+Mon --> UC_Login
+Adm --> UC_Painel
+S3 --> UC_QR
+
+UC_Emp ..> UC_Login : <<include>>
+UC_Aula ..> UC_Login : <<include>>
+UC_Cad ..> UC_Login : <<include>>
+UC_Oco ..> UC_Login : <<include>>
+UC_Conf ..> UC_Login : <<include>>
+UC_QR ..> UC_Emp : <<extend>>
+UC_QR ..> UC_Cad : <<extend>>
+UC_QR ..> UC_Conf : <<extend>>
+@enduml

@@ -1,0 +1,36 @@
+@startuml 02_emprestimo
+title DEX0199 - Emprestimo e Devolucao
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+actor "Professor" as Prof
+actor "Monitor" as Mon
+actor "Estacao Optica\n(ESP32-S3)" as S3 <<sistema>>
+
+rectangle "Terminal Kiosk (CYD)" {
+  usecase "Emprestar / Devolver item" as UC_Mov
+  usecase "Emprestar na BANCADA\n(vinculado a aula aberta)" as UC_Banc
+  usecase "Emprestar para CASA\n(com prazo de devolucao)" as UC_Casa
+  usecase "Movimentar item por quantidade\n(caixa de consumiveis)" as UC_Qtd
+  usecase "Devolver item" as UC_Dev
+  usecase "Identificar item\n(tag NFC)" as UC_NFC
+  usecase "Identificar item\n(QR Code)" as UC_QR
+  usecase "Verificar autorizacao\ndo monitor" as UC_Aut
+  usecase "Gerar alerta de auditoria\n(monitor sem autorizacao)" as UC_Alerta
+}
+
+Prof --> UC_Mov
+Mon --> UC_Mov
+S3 --> UC_QR
+
+UC_Banc --|> UC_Mov
+UC_Casa --|> UC_Mov
+UC_Dev --|> UC_Mov
+UC_Qtd ..> UC_Mov : <<extend>>
+
+UC_Mov ..> UC_NFC : <<include>>
+UC_QR ..> UC_Mov : <<extend>>
+UC_Casa ..> UC_Aut : <<include>>
+UC_Alerta ..> UC_Banc : <<extend>>\n[monitor sem autorizacao]
+@enduml

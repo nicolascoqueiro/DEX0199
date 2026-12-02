@@ -1,0 +1,29 @@
+@startuml 03_aula
+title DEX0199 - Gestao de Aula (Experiencia Pedagogica)
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+actor "Professor" as Prof
+actor "Monitor" as Mon
+
+rectangle "Terminal Kiosk (CYD)" {
+  usecase "Iniciar aula" as UC_Ini
+  usecase "Autorizar monitor\n(cracha NFC do monitor)" as UC_Aut
+  usecase "Encerrar aula" as UC_Enc
+  usecase "Decidir destino das pendencias\n(devolver depois / marcar perdidos)" as UC_Pend
+  usecase "Responder pesquisa de humor\n(feedback 1 a 5)" as UC_Feed
+  usecase "Registrar ocorrencia 'perdido'" as UC_Perd
+  usecase "Consultar status da aula" as UC_Status
+}
+
+Prof --> UC_Ini
+Prof --> UC_Aut
+Prof --> UC_Enc
+Prof --> UC_Status
+Mon --> UC_Status
+
+UC_Enc ..> UC_Feed : <<include>>
+UC_Pend ..> UC_Enc : <<extend>>\n[itens nao devolvidos]
+UC_Perd ..> UC_Pend : <<extend>>\n[marcar como perdidos]
+@enduml
