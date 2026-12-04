@@ -1,23 +1,29 @@
 #pragma once
 
 // =====================================================================
-// Configuracao do Terminal Kiosk (ESP32-2432S028 / CYD)
+// Configuracao do Terminal Kiosk (ESP32-2432S028 / CYD) — Offline-First
 // Ajuste os valores abaixo antes de gravar na placa.
+//
+// IMPORTANTE na Arduino IDE:
+//   Board: ESP32 Dev Module
+//   Partition Scheme: Huge APP (3MB No OTA/1MB SPIFFS)
+//   (garante ~3 MB para firmware + ~900 KB de LittleFS para fila offline)
 // =====================================================================
 
-// Rede Wi-Fi (a mesma rede onde esta rodando o servidor Python)
+// Rede Wi-Fi da escola (o terminal funciona 100% offline quando ela cai)
 #define WIFI_SSID   "SEU_WIFI_AQUI"
 #define WIFI_PASS   "SUA_SENHA_AQUI"
 
-// Endereco do PC/servidor rodando `python server/dex_server.py`
-// (o proprio servidor imprime o IP correto ao iniciar)
-#define SERVER_HOST "192.168.1.100"
-#define SERVER_PORT 8000
+// Endereco do servidor central (local na escola OU nuvem com https://)
+// Exemplos:
+//   "http://192.168.1.100:8000"
+//   "https://dex0199.seudominio.com"
+#define SERVER_URL  "http://192.168.1.100:8000"
 #define API_KEY     "dex0199-chave-local"
 
-// Identificador deste terminal no painel web
+// Identificador deste terminal no servidor/painel web
 #define DEVICE_ID   "cyd-01"
-#define FW_VERSION  "1.0.0"
+#define FW_VERSION  "2.0.0-offline"
 
 // Calibracao do touchscreen resistivo XPT2046 (padrao CYD em paisagem)
 #define TOUCH_MIN_X 200
@@ -26,7 +32,11 @@
 #define TOUCH_MAX_Y 3800
 
 // Intervalos (ms)
-#define POLL_QR_MS         700
-#define HEARTBEAT_MS       15000
-#define HTTP_TIMEOUT_MS    4500
-#define NFC_COOLDOWN_MS    1200
+#define SYNC_INTERVAL_MS      15000   // tenta esvaziar a fila offline a cada 15s quando ha Wi-Fi
+#define SNAPSHOT_INTERVAL_MS  60000   // atualiza catalogo do servidor a cada 60s
+#define HEARTBEAT_MS          20000
+#define POLL_QR_MS            1200    // polling opcional do simulador web (quando online)
+#define WIFI_RETRY_MS         30000   // intervalo para tentar reconectar Wi-Fi quando offline
+#define HTTP_TIMEOUT_MS       5000
+#define NFC_COOLDOWN_MS       1200
+#define MAX_BATCH_EVENTOS     12      // eventos enviados por lote de sincronizacao

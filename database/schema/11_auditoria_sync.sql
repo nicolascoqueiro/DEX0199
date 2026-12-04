@@ -29,3 +29,15 @@ CREATE TABLE sync_fila (
     tentativas INTEGER NOT NULL DEFAULT 0,
     ultimo_erro TEXT
 );
+
+-- Registro de eventos offline ja processados (garante idempotencia no sync em lote)
+CREATE TABLE sync_evento_aplicado (
+    uuid TEXT PRIMARY KEY,
+    dispositivo_id TEXT,
+    op TEXT NOT NULL,
+    data_evento TEXT NOT NULL,
+    aplicado_em TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('ok','conflito')),
+    msg TEXT
+);
+

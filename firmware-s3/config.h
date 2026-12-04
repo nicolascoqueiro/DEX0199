@@ -2,21 +2,21 @@
 
 // =====================================================================
 // Configuracao da Estacao Optica (ESP32-S3 com Camera)
-// Ajuste os valores abaixo antes de gravar na placa.
+// Funciona 100% offline enviando QR direto para a CYD via ESP-NOW,
+// e tambem envia heartbeat/log ao servidor quando houver Wi-Fi.
 // =====================================================================
 
-// Rede Wi-Fi (a mesma rede onde esta rodando o servidor Python)
+// Rede Wi-Fi da escola (mesma rede da CYD; se cair, ESP-NOW assume no canal 1)
 #define WIFI_SSID   "SEU_WIFI_AQUI"
 #define WIFI_PASS   "SUA_SENHA_AQUI"
 
-// Endereco do PC/servidor rodando `python server/dex_server.py`
-#define SERVER_HOST "192.168.1.100"
-#define SERVER_PORT 8000
+// Endereco do servidor central (local na escola OU nuvem com https://)
+#define SERVER_URL  "http://192.168.1.100:8000"
 #define API_KEY     "dex0199-chave-local"
 
 // Identificador desta camera no painel web
 #define DEVICE_ID   "s3-01"
-#define FW_VERSION  "1.0.0"
+#define FW_VERSION  "2.0.0-offline"
 
 // =====================================================================
 // Modelo da placa ESP32-S3 com camera (deixe APENAS UM descomentado)
@@ -31,5 +31,6 @@
 
 // Tempo minimo (ms) para reenviar o mesmo QR Code consecutivo
 #define QR_COOLDOWN_MS     2500
-#define HEARTBEAT_MS       15000
+#define HEARTBEAT_MS       20000
+#define WIFI_RETRY_MS      30000
 #define HTTP_TIMEOUT_MS    4000

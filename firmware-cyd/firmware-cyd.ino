@@ -1,24 +1,24 @@
 /*
  * DEX0199 - Firmware do Terminal Kiosk (ESP32-2432S028 / Cheap Yellow Display)
+ * Arquitetura Offline-First + Sincronizacao Automatica + ESP-NOW
  *
- * Responsavel por:
- *  - Autenticacao por cracha NFC (PN532 via I2C dedicado CN1) com sessao TTL no servidor;
- *  - Interface touchscreen (XPT2046 + TFT_eSPI 320x240):
- *      * Emprestimo e Devolucao (Bancada / Casa + itens por quantidade);
- *      * Aulas / Experiencias (Iniciar, Autorizar Monitor via NFC, Encerrar com Feedback 1..5);
- *      * Inventario paginado + Consulta rapida por NFC/QR;
- *      * Cadastro de itens por tipo via NFC ou QR Code da ESP32-S3;
- *      * Registro de Ocorrencias (Danificado, Perdido, Encontrado, Furto);
- *      * Conferencia de Inventario;
- *  - Integracao com o servidor local Python/SQLite via HTTP JSON (Wi-Fi);
- *  - Consumo automatico de QR Codes lidos pela estacao optica ESP32-S3;
- *  - Suporte opcional ao RTC DS3231SN no mesmo barramento I2C (0x68).
+ * Como funciona:
+ *  - Opera 100% localmente mesmo sem Wi-Fi usando LittleFS (/catalogo.json e /fila.jsonl);
+ *  - Recebe QR Codes da Estacao Optica (ESP32-S3) diretamente via ESP-NOW (sem roteador!)
+ *    e tambem aceita o simulador web quando conectado ao servidor;
+ *  - Carimba cada evento com horario do RTC DS3231 (ou fallback estimado) e UUID unico;
+ *  - Assim que o Wi-Fi da escola conecta, envia a fila em lotes (/api/sync/lote),
+ *    baixa atualizacoes do painel (/api/sync/snapshot) e sincroniza o relogio RTC.
  */
 
 #include <Wire.h>
 #include <SPI.h>
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <HTTPClient.h>
+#include <esp_now.h>
+#include <esp_wifi.h>
+#include <esp_idf_version.h>
 #include <TFT_eSPI.h>
 #include <XPT2046_Touchscreen.h>
 #include <Adafruit_PN532.h>
@@ -26,6 +26,8 @@
 #include <ArduinoJson.h>
 
 #include "config.h"
+#include "dex_espnow.h"
+#include "local_store.h"
 
 // ===== PINOS HARDWARE CYD (ESP32-2432S028) =====
 #define TFT_BL       21
@@ -37,7 +39,7 @@
 #define XPT2046_CLK  25
 #define XPT2046_CS   33
 
-// Barramento I2C dedicado no conector CN1 (PN532 0x24 + DS3231 opcional 0x68)
+// Barramento I2C dedicado no conector CN1 (PN532 0x24 + DS3231 0x68)
 #define I2C_SDA      27
 #define I2C_SCL      22
 
@@ -49,6 +51,7 @@ XPT2046_Touchscreen ts(XPT2046_CS, XPT2046_IRQ);
 TwoWire I2CExt = TwoWire(1);
 Adafruit_PN532 nfc(-1, -1, &I2CExt);
 RTC_DS3231 rtc;
+LocalStore store;
 
 // ===== CORES (RGB565) =====
 #define COR_FUNDO    0x0861
@@ -84,19 +87,36 @@ enum Tela {
 
 Tela telaAtual = TELA_LOGIN;
 
-// ===== HARDWARE / CONEXAO =====
+// ===== HARDWARE / CONEXAO / ESP-NOW =====
 bool nfcOK = false;
 bool rtcOK = false;
+bool espNowOK = false;
 bool servidorOK = false;
+
+unsigned long ultimoSync = 0;
+unsigned long ultimoSnapshot = 0;
 unsigned long ultimoHeartbeat = 0;
 unsigned long ultimoPollQR = 0;
+unsigned long ultimoRetryWifi = 0;
 unsigned long ultimoToque = 0;
 unsigned long ultimoNFC = 0;
 
-// ===== SESSAO DO USUARIO =====
-String sessaoToken = "";
+// Buffer seguro para recepcao ESP-NOW (callback -> loop)
+static portMUX_TYPE espNowMux = portMUX_INITIALIZER_UNLOCKED;
+static volatile bool espNowTemQR = false;
+static char espNowCodigoBuf[96] = {0};
+static uint32_t espNowKeyHashEsperado = 0;
+
+// Deduplicacao de QR (evita processar 2x se chegar por ESP-NOW e pelo servidor)
+static String ultimoQrProcessado = "";
+static unsigned long ultimoQrEm = 0;
+
+// ===== SESSAO DO USUARIO (LOCAL) =====
+int usuarioId = 0;
+String usuarioTag = "";
 String usuarioNome = "";
-String usuarioPerfil = "";
+String usuarioTipo = "";    // docente / monitor / admin
+String usuarioPerfil = "";  // PROFESSOR / MONITOR / ADMIN
 bool podeGerenciarAula = false;
 bool aulaAberta = false;
 String aulaNome = "";
@@ -104,14 +124,13 @@ int aulaItensAbertos = 0;
 bool monitorAutorizado = true;
 String monitorAutorizador = "";
 unsigned long inicioAtividade = 0;
-unsigned long sessaoTtlMs = 300000; // atualizado pelo servidor no login
+unsigned long sessaoTtlMs = 300000;
 
 // ===== ESTADO DAS TELAS =====
 String msgStatus = "";
 bool msgErro = false;
 
-// Emprestimo
-String modoEmprestimo = "bancada"; // "bancada" ou "casa"
+String modoEmprestimo = "bancada";
 String qtdCodigo = "";
 String qtdOrigem = "qr";
 String qtdNome = "";
@@ -119,47 +138,27 @@ int qtdDisp = 0;
 int qtdTotal = 0;
 int qtdSel = 1;
 
-// Aula encerramento
 String aulaDecisao = "sem_pendencia";
 int aulaPendencias = 0;
 
-// Inventario paginado
-struct ItemResumo {
-  String nome;
-  String estado;
-  String detalhe;
-};
-ItemResumo invItens[5];
-int invCount = 0;
 int invPag = 0;
 int invPaginas = 1;
-int invTotal = 0;
 
-// Cadastro (tipos paginados)
-struct TipoResumo {
-  int id;
-  String nome;
-};
-TipoResumo tiposLista[4];
-int tiposCount = 0;
 int tiposPag = 0;
 int tiposPaginas = 1;
 int tipoSelecionadoId = 0;
 String tipoSelecionadoNome = "";
 
-// Ocorrencia
 String tipoOcorrencia = "danificado";
 
-// Conferencia
+// Conferencia local
 bool confAberta = false;
 int confTotal = 0;
 int confLidos = 0;
 int confEmp = 0;
-int confFaltando = 0;
+String confLidosLista = "|"; // "|DEX-0001|AA:BB:CC:DD|"
 
-// =====================================================================
-// PROTOTIPOS
-// =====================================================================
+// ===== PROTOTIPOS =====
 void desenharTelaLogin();
 void desenharTelaMenu();
 void desenharTelaEmprestimo();
@@ -175,7 +174,46 @@ void desenharTelaOcorrencia();
 void desenharTelaConferencia();
 
 // =====================================================================
-// UTILITARIOS DE TEXTO / INTERFACE
+// CALLBACK ESP-NOW (RECEBE QR DIRETO DA ESP32-S3 SEM WI-FI)
+// =====================================================================
+#if ESP_IDF_VERSION_MAJOR >= 5
+void onEspNowRecv(const esp_now_recv_info_t* info, const uint8_t* data, int len) {
+  (void)info;
+#else
+void onEspNowRecv(const uint8_t* mac, const uint8_t* data, int len) {
+  (void)mac;
+#endif
+  if (len != (int)sizeof(DexQrPacket)) return;
+  const DexQrPacket* pkt = (const DexQrPacket*)data;
+  if (pkt->magic != DEX_ESPNOW_MAGIC) return;
+  if (pkt->keyHash != espNowKeyHashEsperado) return;
+
+  portENTER_CRITICAL_ISR(&espNowMux);
+  strncpy(espNowCodigoBuf, pkt->codigo, sizeof(espNowCodigoBuf) - 1);
+  espNowCodigoBuf[sizeof(espNowCodigoBuf) - 1] = '\0';
+  espNowTemQR = true;
+  portEXIT_CRITICAL_ISR(&espNowMux);
+}
+
+void iniciarEspNow() {
+  espNowKeyHashEsperado = dexHashKey(API_KEY);
+  if (esp_now_init() == ESP_OK) {
+    esp_now_register_recv_cb(onEspNowRecv);
+    espNowOK = true;
+    Serial.println("[ESP-NOW] Receptor ativo!");
+  } else {
+    Serial.println("[ESP-NOW] Falha ao iniciar.");
+  }
+}
+
+void ajustarCanalOfflineSeNecessario() {
+  if (WiFi.status() != WL_CONNECTED) {
+    esp_wifi_set_channel(DEX_ESPNOW_OFFLINE_CH, WIFI_SECOND_CHAN_NONE);
+  }
+}
+
+// =====================================================================
+// UTILITARIOS DE INTERFACE
 // =====================================================================
 String cortar(const String& s, int maxLen) {
   if ((int)s.length() <= maxLen) return s;
@@ -216,6 +254,18 @@ void desenharCabecalho(const char* titulo, bool comSair = false) {
     tft.setTextSize(1);
     tft.setCursor(273, 12);
     tft.print("SAIR");
+  } else {
+    // Indicador compacto ONLINE/OFFLINE + pendencias no topo direito
+    uint16_t corPill = servidorOK ? COR_VERDE : COR_LARANJA;
+    tft.fillRoundRect(236, 5, 78, 22, 4, corPill);
+    tft.setTextColor(COR_BRANCO, corPill);
+    tft.setTextSize(1);
+    tft.setCursor(242, 12);
+    if (store.pendentes > 0) {
+      tft.print("PEND:" + String(store.pendentes));
+    } else {
+      tft.print(servidorOK ? "ONLINE" : "OFFLINE");
+    }
   }
 }
 
@@ -258,110 +308,91 @@ String formatarUID(uint8_t* uid, uint8_t len) {
   return out;
 }
 
-String urlEncode(const String& s) {
-  String out = "";
-  const char hex[] = "0123456789ABCDEF";
-  for (size_t i = 0; i < s.length(); i++) {
-    char c = s[i];
-    if (isalnum((unsigned char)c) || c == '-' || c == '_' || c == '.' || c == ':') {
-      out += c;
-    } else {
-      out += '%';
-      out += hex[(c >> 4) & 0x0F];
-      out += hex[c & 0x0F];
-    }
-  }
-  return out;
-}
-
 // =====================================================================
-// CLIENTE HTTP -> SERVIDOR LOCAL PYTHON
+// CLIENTE HTTP (SUPORTA HTTP LOCAL E HTTPS NA NUVEM)
 // =====================================================================
-void encerrarSessaoLocal(const String& aviso = "") {
-  sessaoToken = "";
-  usuarioNome = "";
-  usuarioPerfil = "";
-  podeGerenciarAula = false;
-  aulaAberta = false;
-  aulaNome = "";
-  msgStatus = aviso;
-  msgErro = aviso.length() > 0;
-  desenharTelaLogin();
-}
-
-int apiRequest(const char* metodo, const String& path, const String& corpoJson, JsonDocument& docOut, bool exigirSessao = true) {
+int httpChamar(const char* metodo, const String& path, const String& corpoJson, String& respOut) {
   if (WiFi.status() != WL_CONNECTED) {
     servidorOK = false;
-    docOut["msg"] = "Wi-Fi desconectado";
     return -1;
   }
 
+  String url = String(SERVER_URL) + path;
   HTTPClient http;
-  String url = String("http://") + SERVER_HOST + ":" + String(SERVER_PORT) + path;
+  WiFiClientSecure clientSec;
   http.setTimeout(HTTP_TIMEOUT_MS);
-  if (!http.begin(url)) {
+
+  bool okBegin = false;
+  if (url.startsWith("https://")) {
+    clientSec.setInsecure();
+    okBegin = http.begin(clientSec, url);
+  } else {
+    okBegin = http.begin(url);
+  }
+  if (!okBegin) {
     servidorOK = false;
-    docOut["msg"] = "Falha ao abrir HTTP";
     return -1;
   }
 
   http.addHeader("X-Api-Key", API_KEY);
   http.addHeader("X-Dispositivo", DEVICE_ID);
-  if (exigirSessao && sessaoToken.length() > 0) {
-    http.addHeader("X-Sessao", sessaoToken);
-  }
   if (corpoJson.length() > 0) {
     http.addHeader("Content-Type", "application/json");
   }
 
-  int code = -1;
-  if (strcmp(metodo, "GET") == 0) {
-    code = http.GET();
-  } else if (strcmp(metodo, "POST") == 0) {
-    code = http.POST(corpoJson.length() > 0 ? corpoJson : "{}");
-  }
-
-  String resp = (code > 0) ? http.getString() : "";
+  int code = (strcmp(metodo, "GET") == 0)
+                 ? http.GET()
+                 : http.POST(corpoJson.length() > 0 ? corpoJson : "{}");
+  if (code > 0) respOut = http.getString();
   http.end();
 
-  if (code <= 0) {
-    servidorOK = false;
-    docOut["msg"] = "Servidor offline (" + String(SERVER_HOST) + ")";
-    return code;
-  }
-
-  servidorOK = true;
-  if (resp.length() > 0) {
-    DeserializationError err = deserializeJson(docOut, resp);
-    if (err) {
-      docOut["msg"] = "Resposta invalida do servidor";
-    }
-  }
-
-  if (code == 401 && exigirSessao) {
-    encerrarSessaoLocal("Sessao expirada. Passe o cracha.");
-  }
+  servidorOK = (code > 0 && code < 500);
   return code;
 }
 
-void sincronizarPingERtc() {
-  JsonDocument doc;
-  int code = apiRequest("GET", "/api/kiosk/ping", "", doc, false);
-  if (code == 200) {
-    servidorOK = true;
-    long epoch = doc["epoch"] | 0L;
-    long tz = doc["tz_offset_s"] | 0L;
-    if (rtcOK && epoch > 1700000000L) {
-      DateTime agoraSrv((uint32_t)(epoch + tz));
-      DateTime agoraRtc = rtc.now();
-      long diff = labs((long)agoraSrv.unixtime() - (long)agoraRtc.unixtime());
-      if (diff > 5) {
-        rtc.adjust(agoraSrv);
-      }
-    }
-  } else {
-    servidorOK = false;
+bool sincronizarFila() {
+  if (WiFi.status() != WL_CONNECTED || store.pendentes == 0) return false;
+  String lote;
+  int n = store.montarLoteJson(DEVICE_ID, MAX_BATCH_EVENTOS, lote);
+  if (n <= 0) {
+    store.pendentes = 0;
+    return false;
   }
+
+  String respStr;
+  int code = httpChamar("POST", "/api/sync/lote", lote, respStr);
+  if (code != 200) return false;
+
+  JsonDocument resp;
+  if (deserializeJson(resp, respStr)) return false;
+  if (resp["confirmados"].is<JsonArray>()) {
+    store.removerConfirmados(resp["confirmados"].as<JsonArray>());
+  }
+  store.atualizarRelogioReferencia(resp["epoch"] | 0L, resp["tz_offset_s"] | -10800L, rtc, rtcOK);
+  Serial.printf("[SYNC] Lote enviado: aplicados=%d dup=%d confl=%d | Restam=%u\n",
+                resp["aplicados"] | 0, resp["duplicados"] | 0, resp["conflitos"] | 0, store.pendentes);
+  return true;
+}
+
+bool baixarSnapshot() {
+  if (WiFi.status() != WL_CONNECTED) return false;
+  // So sobrescreve o catalogo local quando a fila ja foi enviada,
+  // para nao perder alteracoes offline ainda pendentes
+  if (store.pendentes > 0) return false;
+
+  String respStr;
+  int code = httpChamar("GET", "/api/sync/snapshot", "", respStr);
+  if (code != 200) return false;
+
+  if (store.aplicarSnapshotJson(respStr)) {
+    long ep = store.catalogo["epoch"] | 0L;
+    long tz = store.catalogo["tz_offset_s"] | -10800L;
+    store.atualizarRelogioReferencia(ep, tz, rtc, rtcOK);
+    sessaoTtlMs = (unsigned long)(store.catalogo["ttl_sessao_min"] | 5) * 60000UL;
+    Serial.println("[SYNC] Catalogo local atualizado!");
+    return true;
+  }
+  return false;
 }
 
 void enviarHeartbeat() {
@@ -375,91 +406,100 @@ void enviarHeartbeat() {
   info["rssi"] = WiFi.RSSI();
   info["nfc"] = nfcOK;
   info["rtc"] = rtcOK;
-  String body;
+  info["espnow"] = espNowOK;
+  info["pendentes"] = store.pendentes;
+  info["fs_used"] = store.fsOK ? (unsigned long)LittleFS.usedBytes() : 0UL;
+  String body, resp;
   serializeJson(payload, body);
-  JsonDocument resp;
-  apiRequest("POST", "/api/dispositivos/heartbeat", body, resp, false);
-}
-
-void atualizarAulaDoJson(JsonVariant aulaObj) {
-  if (aulaObj.isNull()) return;
-  aulaAberta = aulaObj["aberta"] | false;
-  podeGerenciarAula = aulaObj["pode_gerenciar"] | podeGerenciarAula;
-  aulaNome = aulaObj["nome"] | "";
-  aulaItensAbertos = aulaObj["itens_abertos"] | 0;
-  monitorAutorizado = aulaObj["autorizado"] | true;
-  monitorAutorizador = aulaObj["autorizador"] | "";
+  httpChamar("POST", "/api/dispositivos/heartbeat", body, resp);
 }
 
 // =====================================================================
-// CARREGAMENTO DE DADOS DO SERVIDOR
+// CONSULTAS E REGRAS LOCAIS (100% OFFLINE SOBRE store.catalogo)
 // =====================================================================
-bool carregarInventario(int pagina) {
-  JsonDocument doc;
-  int code = apiRequest("GET", "/api/kiosk/itens?pagina=" + String(pagina) + "&tam=5", "", doc);
-  if (code != 200) {
-    if (code != 401) {
-      msgStatus = doc["msg"] | "Erro ao carregar inventario";
-      msgErro = true;
+void atualizarEstadoAulaLocal() {
+  aulaAberta = false;
+  aulaNome = "";
+  aulaItensAbertos = 0;
+  monitorAutorizado = podeGerenciarAula;
+  monitorAutorizador = "";
+
+  JsonArray aulas = store.catalogo["aulas"].as<JsonArray>();
+  for (JsonObject a : aulas) {
+    if (podeGerenciarAula) {
+      if ((a["docente_id"] | 0) == usuarioId) {
+        aulaAberta = true;
+        aulaNome = a["nome"] | "";
+        aulaItensAbertos = a["itens_abertos"] | 0;
+        break;
+      }
+    } else {
+      aulaAberta = true;
+      aulaNome = a["nome"] | "";
+      aulaItensAbertos = a["itens_abertos"] | 0;
+      break;
     }
-    return false;
   }
-  invPag = doc["pagina"] | 0;
-  invPaginas = doc["paginas"] | 1;
-  invTotal = doc["total"] | 0;
-  invCount = 0;
-  JsonArray arr = doc["itens"].as<JsonArray>();
-  for (JsonObject it : arr) {
-    if (invCount >= 5) break;
-    invItens[invCount].nome = it["nome"] | "";
-    invItens[invCount].estado = it["estado"] | "";
-    invItens[invCount].detalhe = it["detalhe"] | "";
-    invCount++;
-  }
-  return true;
-}
 
-bool carregarTipos(int pagina) {
-  JsonDocument doc;
-  int code = apiRequest("GET", "/api/kiosk/tipos?pagina=" + String(pagina) + "&tam=4", "", doc);
-  if (code != 200) {
-    if (code != 401) {
-      msgStatus = doc["msg"] | "Erro ao carregar tipos";
-      msgErro = true;
+  if (!podeGerenciarAula) {
+    JsonArray auts = store.catalogo["autorizacoes"].as<JsonArray>();
+    for (JsonObject au : auts) {
+      if ((au["monitor_id"] | 0) == usuarioId) {
+        monitorAutorizado = true;
+        monitorAutorizador = au["autorizador"] | "Professor";
+        break;
+      }
     }
-    return false;
   }
-  tiposPag = doc["pagina"] | 0;
-  tiposPaginas = doc["paginas"] | 1;
-  tiposCount = 0;
-  JsonArray arr = doc["tipos"].as<JsonArray>();
-  for (JsonObject t : arr) {
-    if (tiposCount >= 4) break;
-    tiposLista[tiposCount].id = t["id"] | 0;
-    tiposLista[tiposCount].nome = t["nome"] | "";
-    tiposCount++;
-  }
-  return true;
 }
 
-bool carregarStatusAula() {
-  JsonDocument doc;
-  int code = apiRequest("GET", "/api/kiosk/aula", "", doc);
-  if (code != 200) return false;
-  atualizarAulaDoJson(doc["aula"]);
-  return true;
+JsonObject buscarItemFisicoLocal(const String& codigo) {
+  JsonArray itens = store.catalogo["itens"].as<JsonArray>();
+  for (JsonObject it : itens) {
+    String nfcCod = it["nfc"] | "";
+    String qrCod  = it["qr"]  | "";
+    if ((nfcCod.length() > 0 && nfcCod.equalsIgnoreCase(codigo)) ||
+        (qrCod.length() > 0 && qrCod.equalsIgnoreCase(codigo))) {
+      return it;
+    }
+  }
+  return JsonObject();
 }
 
-bool carregarConferencia() {
-  JsonDocument doc;
-  int code = apiRequest("GET", "/api/kiosk/conferencia", "", doc);
-  if (code != 200) return false;
-  confAberta = doc["aberta"] | false;
-  confTotal = doc["total"] | 0;
-  confLidos = doc["lidos"] | 0;
-  confEmp = doc["emprestados"] | 0;
-  confFaltando = doc["faltando"] | 0;
-  return true;
+JsonObject buscarTipoQtdLocal(const String& codigo) {
+  JsonArray tipos = store.catalogo["tipos"].as<JsonArray>();
+  for (JsonObject t : tipos) {
+    if ((t["qtd"] | 0) == 1) {
+      String cod = t["cod"] | "";
+      if (cod.length() > 0 && cod.equalsIgnoreCase(codigo)) return t;
+    }
+  }
+  return JsonObject();
+}
+
+JsonObject buscarUsuarioPorTag(const String& tag) {
+  JsonArray us = store.catalogo["usuarios"].as<JsonArray>();
+  for (JsonObject u : us) {
+    String utag = u["tag"] | "";
+    if (utag.equalsIgnoreCase(tag)) return u;
+  }
+  return JsonObject();
+}
+
+int contarItensInventarioTotal() {
+  int total = store.catalogo["itens"].as<JsonArray>().size();
+  for (JsonObject t : store.catalogo["tipos"].as<JsonArray>()) {
+    if ((t["qtd"] | 0) == 1) total++;
+  }
+  return total;
+}
+
+int contarTiposIndividuais() {
+  int n = 0;
+  for (JsonObject t : store.catalogo["tipos"].as<JsonArray>()) {
+    if ((t["qtd"] | 0) == 0) n++;
+  }
+  return n;
 }
 
 // =====================================================================
@@ -482,72 +522,79 @@ void mostrarBoasVindas(const String& nome, const String& perfil) {
   tft.setTextSize(2);
   tft.setCursor(26, 138);
   tft.print(cortar(nome, 22));
-  delay(1400);
+  delay(1200);
 }
 
 void desenharTelaLogin() {
   telaAtual = TELA_LOGIN;
   tft.fillScreen(COR_FUNDO);
-  desenharCabecalho("DEX0199 - LAB MAKER");
+  desenharCabecalho("DEX0199 - MAKER");
 
-  tft.fillRoundRect(12, 42, 296, 86, 8, COR_CARD);
-  tft.drawRoundRect(12, 42, 296, 86, 8, COR_AZUL);
+  tft.fillRoundRect(12, 40, 296, 80, 8, COR_CARD);
+  tft.drawRoundRect(12, 40, 296, 80, 8, COR_AZUL);
   tft.setTextColor(COR_AMARELO, COR_CARD);
   tft.setTextSize(2);
-  tft.setCursor(38, 58);
+  tft.setCursor(38, 54);
   tft.print("APROXIME O CRACHA");
-  tft.setCursor(46, 86);
+  tft.setCursor(46, 82);
   tft.print("NFC PARA ENTRAR");
 
   if (msgStatus.length() > 0) {
-    desenharBoxStatus(134, 34);
+    desenharBoxStatus(126, 36);
   }
 
   tft.setTextSize(1);
-  tft.setCursor(12, 174);
-  tft.setTextColor(servidorOK ? COR_VERDE_OK : COR_VERMELHO, COR_FUNDO);
+  tft.setCursor(12, 170);
+  tft.setTextColor(servidorOK ? COR_VERDE_OK : COR_LARANJA, COR_FUNDO);
   if (WiFi.status() == WL_CONNECTED) {
-    tft.print(String("SRV ") + SERVER_HOST + ":" + SERVER_PORT + (servidorOK ? " [OK]" : " [OFFLINE]"));
+    tft.print(servidorOK ? "Wi-Fi + Servidor: ONLINE" : "Wi-Fi OK | Servidor: OFFLINE");
   } else {
-    tft.print("Wi-Fi: DESCONECTADO");
+    tft.print("Modo OFFLINE (salva local)");
   }
 
-  tft.setCursor(12, 190);
+  tft.setCursor(12, 186);
+  tft.setTextColor(store.pendentes > 0 ? COR_AMARELO : COR_CINZA, COR_FUNDO);
+  tft.print("Fila p/ sync: " + String(store.pendentes) + " evento(s)");
+
+  tft.setCursor(12, 202);
   tft.setTextColor(nfcOK ? COR_VERDE_OK : COR_VERMELHO, COR_FUNDO);
-  tft.print(nfcOK ? "NFC PN532: OK" : "NFC PN532: ERRO");
+  tft.print(nfcOK ? "NFC:OK " : "NFC:ERRO ");
+  tft.setTextColor(espNowOK ? COR_VERDE_OK : COR_CINZA, COR_FUNDO);
+  tft.print(espNowOK ? "S3-RADIO:OK " : "S3:OFF ");
   tft.setTextColor(COR_CINZA, COR_FUNDO);
-  tft.print(" | ");
   if (rtcOK) {
     DateTime now = rtc.now();
-    char buf[20];
+    char buf[16];
     snprintf(buf, sizeof(buf), "RTC %02d:%02d", now.hour(), now.minute());
     tft.print(buf);
   } else {
-    tft.print("RTC: N/A");
+    tft.print("RTC:N/A");
   }
 
-  tft.setCursor(12, 206);
-  tft.setTextColor(COR_CINZA, COR_FUNDO);
-  tft.print("IP CYD: " + (WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : String("--")));
-
-  desenharBotao(200, 194, 110, 36, COR_AZUL_ESC, "RECONECTAR", 1);
+  desenharBotao(198, 194, 112, 36, COR_AZUL_ESC, "SINCRONIZAR", 1);
 }
 
 void desenharTelaMenu() {
   telaAtual = TELA_MENU;
+  atualizarEstadoAulaLocal();
   tft.fillScreen(COR_FUNDO);
   desenharCabecalho("MENU PRINCIPAL", true);
 
   tft.setTextSize(1);
   tft.setTextColor(COR_AMARELO, COR_FUNDO);
   tft.setCursor(10, 38);
-  tft.print("[" + usuarioPerfil + "] " + cortar(usuarioNome, 22));
+  tft.print("[" + usuarioPerfil + "] " + cortar(usuarioNome, 19));
 
-  tft.setCursor(220, 38);
+  tft.setCursor(192, 38);
+  tft.setTextColor(servidorOK ? COR_VERDE_OK : COR_LARANJA, COR_FUNDO);
+  tft.print(servidorOK ? "ON " : "OFF ");
+  if (store.pendentes > 0) {
+    tft.setTextColor(COR_AMARELO, COR_FUNDO);
+    tft.print("P:" + String(store.pendentes) + " ");
+  }
   tft.setTextColor(aulaAberta ? COR_VERDE_OK : COR_CINZA, COR_FUNDO);
-  tft.print(aulaAberta ? "AULA: ABERTA" : "SEM AULA");
+  tft.print(aulaAberta ? "AULA:ON" : "AULA:OFF");
 
-  // Grade 2x3
   desenharBotao(10,  54, 145, 54, COR_LARANJA,  "EMPRESTIMO", 2);
   desenharBotao(165, 54, 145, 54, aulaAberta ? COR_VERDE : COR_AZUL_ESC, "AULA", 2);
 
@@ -561,7 +608,7 @@ void desenharTelaMenu() {
 void desenharTelaEmprestimo() {
   telaAtual = TELA_EMPRESTIMO;
   tft.fillScreen(COR_FUNDO);
-  desenharCabecalho("EMPRESTIMO / DEVOL");
+  desenharCabecalho("EMPRESTIMO");
 
   desenharBotao(10,  40, 145, 38, (modoEmprestimo == "bancada") ? COR_VERDE : COR_CINZA_E,   "BANCADA", 2);
   desenharBotao(165, 40, 145, 38, (modoEmprestimo == "casa")    ? COR_LARANJA : COR_CINZA_E, "CASA",    2);
@@ -590,7 +637,7 @@ void desenharTelaQuantidade() {
   tft.setTextColor(COR_CINZA, COR_FUNDO);
   tft.setTextSize(1);
   tft.setCursor(10, 62);
-  tft.print("Disponivel: " + String(qtdDisp) + "/" + String(qtdTotal) + "  | Modo: " + modoEmprestimo);
+  tft.print("Disponivel: " + String(qtdDisp) + "/" + String(qtdTotal) + " | Modo: " + modoEmprestimo);
 
   desenharBotao(10,  82, 54, 42, COR_CINZA_E, "-5", 2);
   desenharBotao(70,  82, 54, 42, COR_CINZA_E, "-1", 2);
@@ -613,6 +660,7 @@ void desenharTelaQuantidade() {
 
 void desenharTelaAula() {
   telaAtual = TELA_AULA;
+  atualizarEstadoAulaLocal();
   tft.fillScreen(COR_FUNDO);
   desenharCabecalho("GESTAO DE AULA");
 
@@ -647,7 +695,7 @@ void desenharTelaAula() {
     tft.setCursor(12, 120);
     tft.setTextColor(monitorAutorizado ? COR_VERDE_OK : COR_AMARELO, COR_FUNDO);
     if (monitorAutorizado) {
-      tft.print("Monitor autorizado por: " + cortar(monitorAutorizador, 28));
+      tft.print("Autorizado por: " + cortar(monitorAutorizador, 30));
     } else {
       tft.print("Sem autorizacao de professor (CASA bloqueado).");
     }
@@ -660,7 +708,7 @@ void desenharTelaAula() {
 void desenharTelaAutorizar() {
   telaAtual = TELA_AULA_AUTORIZAR;
   tft.fillScreen(COR_FUNDO);
-  desenharCabecalho("AUTORIZAR MONITOR");
+  desenharCabecalho("AUTORIZAR");
 
   tft.fillRoundRect(12, 46, 296, 80, 8, COR_CARD);
   tft.drawRoundRect(12, 46, 296, 80, 8, COR_AZUL);
@@ -678,7 +726,7 @@ void desenharTelaAutorizar() {
 void desenharTelaDecisaoAula() {
   telaAtual = TELA_AULA_DECISAO;
   tft.fillScreen(COR_FUNDO);
-  desenharCabecalho("ITENS PENDENTES");
+  desenharCabecalho("PENDENCIAS");
 
   tft.setTextColor(COR_AMARELO, COR_FUNDO);
   tft.setTextSize(2);
@@ -698,7 +746,7 @@ void desenharTelaDecisaoAula() {
 void desenharTelaFeedback() {
   telaAtual = TELA_AULA_FEEDBACK;
   tft.fillScreen(COR_FUNDO);
-  desenharCabecalho("FEEDBACK DA AULA");
+  desenharCabecalho("FEEDBACK");
 
   tft.setTextColor(COR_AMARELO, COR_FUNDO);
   tft.setTextSize(2);
@@ -722,36 +770,61 @@ void desenharTelaFeedback() {
 
 void desenharTelaInventario() {
   telaAtual = TELA_INVENTARIO;
+  int total = contarItensInventarioTotal();
+  invPaginas = max(1, (total + 4) / 5);
+  invPag = constrain(invPag, 0, invPaginas - 1);
+
   tft.fillScreen(COR_FUNDO);
-  char tit[32];
-  snprintf(tit, sizeof(tit), "INVENTARIO %d/%d", invPag + 1, invPaginas);
+  char tit[24];
+  snprintf(tit, sizeof(tit), "INVENT. %d/%d", invPag + 1, invPaginas);
   desenharCabecalho(tit);
 
   tft.setTextSize(1);
-  if (invCount == 0) {
-    tft.setTextColor(COR_CINZA, COR_FUNDO);
-    tft.setCursor(16, 56);
-    tft.print("Nenhum item cadastrado.");
-  } else {
-    for (int i = 0; i < invCount; i++) {
-      int y = 40 + i * 22;
-      String est = invItens[i].estado;
+  int inicio = invPag * 5;
+  int idx = 0;
+  int desenhados = 0;
+
+  for (JsonObject it : store.catalogo["itens"].as<JsonArray>()) {
+    if (idx >= inicio && desenhados < 5) {
+      int y = 40 + desenhados * 22;
+      String est = it["estado"] | "disponivel";
       uint16_t c = COR_CINZA;
       const char* tag = "[OUTR] ";
-      if (est == "disponivel") { c = COR_VERDE_OK; tag = "[DISP] "; }
-      else if (est == "emprestado") { c = COR_AMARELO; tag = "[EMPR] "; }
-      else if (est == "manutencao") { c = COR_LARANJA; tag = "[MANU] "; }
-      else if (est == "perdido") { c = COR_VERMELHO; tag = "[PERD] "; }
-      else if (est == "quantidade") { c = COR_AZUL; tag = "[QTD ] "; }
-
+      if (est == "disponivel")      { c = COR_VERDE_OK; tag = "[DISP] "; }
+      else if (est == "emprestado") { c = COR_AMARELO;  tag = "[EMPR] "; }
+      else if (est == "manutencao") { c = COR_LARANJA;  tag = "[MANU] "; }
+      else if (est == "perdido")    { c = COR_VERMELHO; tag = "[PERD] "; }
       tft.setCursor(10, y);
       tft.setTextColor(c, COR_FUNDO);
       tft.print(tag);
       tft.setTextColor(COR_BRANCO, COR_FUNDO);
-      String linha = invItens[i].nome;
-      if (invItens[i].detalhe.length() > 0) linha += " (" + invItens[i].detalhe + ")";
+      String linha = it["rotulo"] | "";
+      String resp = it["resp"] | "";
+      if (resp.length() > 0) linha += " (" + resp + ")";
       tft.print(cortar(linha, 41));
+      desenhados++;
     }
+    idx++;
+  }
+  for (JsonObject t : store.catalogo["tipos"].as<JsonArray>()) {
+    if ((t["qtd"] | 0) != 1) continue;
+    if (idx >= inicio && desenhados < 5) {
+      int y = 40 + desenhados * 22;
+      tft.setCursor(10, y);
+      tft.setTextColor(COR_AZUL, COR_FUNDO);
+      tft.print("[QTD ] ");
+      tft.setTextColor(COR_BRANCO, COR_FUNDO);
+      String linha = String(t["nome"] | "") + " (" + String(t["disp"] | 0) + "/" + String(t["tot"] | 0) + ")";
+      tft.print(cortar(linha, 41));
+      desenhados++;
+    }
+    idx++;
+  }
+
+  if (desenhados == 0) {
+    tft.setTextColor(COR_CINZA, COR_FUNDO);
+    tft.setCursor(16, 56);
+    tft.print("Nenhum item no cache local.");
   }
 
   desenharBoxStatus(152, 34);
@@ -762,20 +835,25 @@ void desenharTelaInventario() {
 
 void desenharTelaCadTipo() {
   telaAtual = TELA_CAD_TIPO;
+  int total = contarTiposIndividuais();
+  tiposPaginas = max(1, (total + 3) / 4);
+  tiposPag = constrain(tiposPag, 0, tiposPaginas - 1);
+
   tft.fillScreen(COR_FUNDO);
-  char tit[32];
-  snprintf(tit, sizeof(tit), "TIPO (%d/%d)", tiposPag + 1, tiposPaginas);
+  char tit[24];
+  snprintf(tit, sizeof(tit), "TIPO %d/%d", tiposPag + 1, tiposPaginas);
   desenharCabecalho(tit);
 
-  for (int i = 0; i < tiposCount; i++) {
-    int y = 40 + i * 36;
-    desenharBotao(10, y, 300, 30, COR_CARD, cortar(tiposLista[i].nome, 36).c_str(), 1);
-  }
-  if (tiposCount == 0) {
-    tft.setTextColor(COR_CINZA, COR_FUNDO);
-    tft.setTextSize(1);
-    tft.setCursor(12, 60);
-    tft.print("Nenhum tipo individual. Crie pelo painel web.");
+  int inicio = tiposPag * 4;
+  int idx = 0, desenhados = 0;
+  for (JsonObject t : store.catalogo["tipos"].as<JsonArray>()) {
+    if ((t["qtd"] | 0) != 0) continue;
+    if (idx >= inicio && desenhados < 4) {
+      int y = 40 + desenhados * 36;
+      desenharBotao(10, y, 300, 30, COR_CARD, cortar(String(t["nome"] | ""), 36).c_str(), 1);
+      desenhados++;
+    }
+    idx++;
   }
 
   desenharBotao(10,  194, 85,  38, (tiposPag > 0) ? COR_AZUL_ESC : COR_CINZA_E, "< ANT", 2);
@@ -786,7 +864,7 @@ void desenharTelaCadTipo() {
 void desenharTelaCadLer() {
   telaAtual = TELA_CAD_LER;
   tft.fillScreen(COR_FUNDO);
-  desenharCabecalho("CADASTRAR ITEM");
+  desenharCabecalho("CADASTRAR");
 
   tft.setTextColor(COR_AMARELO, COR_FUNDO);
   tft.setTextSize(2);
@@ -836,6 +914,7 @@ void desenharTelaConferencia() {
     desenharBoxStatus(134, 48);
     desenharBotao(180, 194, 130, 38, COR_AZUL_ESC, "VOLTAR", 2);
   } else {
+    int faltando = max(0, confTotal - confLidos - confEmp);
     tft.fillRoundRect(10, 38, 300, 62, 7, COR_CARD);
     tft.drawRoundRect(10, 38, 300, 62, 7, COR_ROXO);
     tft.setTextColor(COR_AMARELO, COR_CARD);
@@ -845,7 +924,7 @@ void desenharTelaConferencia() {
     tft.setTextColor(COR_BRANCO, COR_CARD);
     tft.setTextSize(1);
     tft.setCursor(18, 74);
-    tft.print("Emprestados: " + String(confEmp) + "  |  Faltando: " + String(confFaltando));
+    tft.print("Emprestados: " + String(confEmp) + "  |  Faltando: " + String(faltando));
 
     tft.setTextColor(COR_CINZA, COR_FUNDO);
     tft.setCursor(12, 106);
@@ -858,182 +937,336 @@ void desenharTelaConferencia() {
 }
 
 // =====================================================================
-// ACOES DE NEGOCIO (NFC / QR / BOTOES)
+// ACOES LOCAIS + ENFILEIRAMENTO PARA SYNC
 // =====================================================================
 void renovarAtividade() {
   inicioAtividade = millis();
 }
 
-void realizarLogin(const String& uid) {
-  JsonDocument payload;
-  payload["tag"] = uid;
-  String body;
-  serializeJson(payload, body);
+void encerrarSessaoLocal(const String& aviso = "") {
+  usuarioId = 0;
+  usuarioTag = "";
+  usuarioNome = "";
+  usuarioTipo = "";
+  usuarioPerfil = "";
+  podeGerenciarAula = false;
+  msgStatus = aviso;
+  msgErro = aviso.length() > 0;
+  desenharTelaLogin();
+}
 
-  JsonDocument resp;
-  int code = apiRequest("POST", "/api/kiosk/login", body, resp, false);
-  if (code == 200 && (resp["ok"] | false)) {
-    sessaoToken = resp["token"] | "";
-    usuarioNome = resp["usuario"]["nome"] | "";
-    usuarioPerfil = resp["perfil"] | "";
-    sessaoTtlMs = (unsigned long)(resp["ttl_s"] | 300) * 1000UL;
-    atualizarAulaDoJson(resp["aula"]);
-    renovarAtividade();
-    msgStatus = "";
-    msgErro = false;
-    mostrarBoasVindas(usuarioNome, usuarioPerfil);
-    desenharTelaMenu();
-  } else {
-    String m = resp["msg"] | "Erro de autenticacao";
-    msgStatus = m + " (" + uid + ")";
+void realizarLoginLocal(const String& uid) {
+  JsonObject u = buscarUsuarioPorTag(uid);
+  if (u.isNull()) {
+    msgStatus = "Cracha nao autorizado (" + uid + ")";
     msgErro = true;
     desenharTelaLogin();
+    return;
   }
+  usuarioId = u["id"] | 0;
+  usuarioTag = u["tag"] | uid;
+  usuarioNome = u["nome"] | "";
+  usuarioTipo = u["tipo"] | "monitor";
+  if (usuarioTipo == "docente") usuarioPerfil = "PROFESSOR";
+  else if (usuarioTipo == "admin") usuarioPerfil = "ADMIN";
+  else usuarioPerfil = "MONITOR";
+  podeGerenciarAula = (usuarioTipo == "docente" || usuarioTipo == "admin");
+  sessaoTtlMs = (unsigned long)(store.catalogo["ttl_sessao_min"] | 5) * 60000UL;
+  atualizarEstadoAulaLocal();
+  renovarAtividade();
+  msgStatus = "";
+  msgErro = false;
+  mostrarBoasVindas(usuarioNome, usuarioPerfil);
+  desenharTelaMenu();
 }
 
 void processarCodigo(const String& codigo, const String& origem) {
   renovarAtividade();
 
-  if (telaAtual == TELA_EMPRESTIMO) {
-    JsonDocument payload;
-    payload["codigo"] = codigo;
-    payload["origem"] = origem;
-    payload["modalidade"] = modoEmprestimo;
-    payload["operacao"] = "auto";
-    String body;
-    serializeJson(payload, body);
+  // Deduplicacao para leituras QR (ESP-NOW + HTTP)
+  if (origem == "qr") {
+    unsigned long agora = millis();
+    if (codigo == ultimoQrProcessado && (agora - ultimoQrEm) < 2000) return;
+    ultimoQrProcessado = codigo;
+    ultimoQrEm = agora;
+  }
 
-    JsonDocument resp;
-    int code = apiRequest("POST", "/api/kiosk/movimentar", body, resp);
-    if (code == 401) return;
-    if (code == 200 && String(resp["acao"] | "") == "precisa_quantidade") {
+  if (telaAtual == TELA_EMPRESTIMO) {
+    // 1. Verifica se e caixa controlada por quantidade
+    JsonObject tq = buscarTipoQtdLocal(codigo);
+    if (!tq.isNull()) {
       qtdCodigo = codigo;
       qtdOrigem = origem;
-      qtdNome = resp["tipo"]["nome"] | codigo;
-      qtdDisp = resp["tipo"]["qntd_disponivel"] | 0;
-      qtdTotal = resp["tipo"]["qntd_total"] | 0;
+      qtdNome = tq["nome"] | codigo;
+      qtdDisp = tq["disp"] | 0;
+      qtdTotal = tq["tot"] | 0;
       qtdSel = 1;
       desenharTelaQuantidade();
       return;
     }
-    msgStatus = resp["msg"] | "Erro ao movimentar";
-    msgErro = (code != 200);
+
+    // 2. Item individual
+    JsonObject it = buscarItemFisicoLocal(codigo);
+    if (it.isNull()) {
+      msgStatus = "Item nao cadastrado: " + codigo;
+      msgErro = true;
+      desenharTelaEmprestimo();
+      return;
+    }
+
+    String est = it["estado"] | "disponivel";
+    String rotulo = it["rotulo"] | codigo;
+    JsonDocument payload;
+    payload["codigo"] = codigo;
+    payload["origem"] = origem;
+    payload["modalidade"] = modoEmprestimo;
+
+    if (est == "emprestado") {
+      payload["operacao"] = "devolver";
+      it["estado"] = "disponivel";
+      it["resp"] = "";
+      if (aulaAberta && aulaItensAbertos > 0) {
+        JsonArray aulas = store.catalogo["aulas"].as<JsonArray>();
+        if (aulas.size() > 0) {
+          int cur = aulas[0]["itens_abertos"] | 0;
+          aulas[0]["itens_abertos"] = max(0, cur - 1);
+        }
+      }
+      store.salvarCatalogo();
+      store.enfileirarEvento(DEVICE_ID, "movimentar", usuarioTag, payload, rtc, rtcOK);
+      msgStatus = "DEVOLVIDO: " + rotulo;
+      msgErro = false;
+    } else if (est == "disponivel") {
+      atualizarEstadoAulaLocal();
+      if (modoEmprestimo == "bancada" && !aulaAberta) {
+        msgStatus = podeGerenciarAula ? "Inicie uma aula (menu AULA) para BANCADA"
+                                      : "Nenhuma aula aberta. Peca ao professor.";
+        msgErro = true;
+        desenharTelaEmprestimo();
+        return;
+      }
+      if (modoEmprestimo == "casa" && !podeGerenciarAula && !monitorAutorizado) {
+        msgStatus = "Monitor precisa de autorizacao p/ CASA";
+        msgErro = true;
+        desenharTelaEmprestimo();
+        return;
+      }
+
+      payload["operacao"] = "emprestar";
+      it["estado"] = "emprestado";
+      it["resp"] = usuarioNome;
+      if (modoEmprestimo == "bancada" && aulaAberta) {
+        JsonArray aulas = store.catalogo["aulas"].as<JsonArray>();
+        if (aulas.size() > 0) {
+          aulas[0]["itens_abertos"] = (aulas[0]["itens_abertos"] | 0) + 1;
+        }
+      }
+      store.salvarCatalogo();
+      store.enfileirarEvento(DEVICE_ID, "movimentar", usuarioTag, payload, rtc, rtcOK);
+      msgStatus = "EMPRESTADO (" + modoEmprestimo + "): " + rotulo;
+      if (!podeGerenciarAula && !monitorAutorizado) msgStatus += " [sem aut.]";
+      msgErro = false;
+    } else {
+      msgStatus = rotulo + " esta " + est;
+      msgErro = true;
+    }
     desenharTelaEmprestimo();
   }
   else if (telaAtual == TELA_CAD_LER) {
+    if (!buscarItemFisicoLocal(codigo).isNull() || !buscarTipoQtdLocal(codigo).isNull() || !buscarUsuarioPorTag(codigo).isNull()) {
+      msgStatus = "Codigo ja cadastrado: " + codigo;
+      msgErro = true;
+      desenharTelaCadLer();
+      return;
+    }
+    int n = 1;
+    for (JsonObject it : store.catalogo["itens"].as<JsonArray>()) {
+      if ((it["tipo_id"] | 0) == tipoSelecionadoId) n++;
+    }
+    String rotulo = tipoSelecionadoNome + " #" + String(n);
+    JsonObject novo = store.catalogo["itens"].as<JsonArray>().add<JsonObject>();
+    novo["id"] = 0;
+    novo["tipo_id"] = tipoSelecionadoId;
+    novo["rotulo"] = rotulo;
+    novo["nfc"] = (origem == "nfc") ? codigo : "";
+    novo["qr"]  = (origem == "nfc") ? "" : codigo;
+    novo["estado"] = "disponivel";
+    novo["resp"] = "";
+    store.salvarCatalogo();
+
     JsonDocument payload;
     payload["codigo"] = codigo;
     payload["origem"] = origem;
     payload["tipo_id"] = tipoSelecionadoId;
-    String body;
-    serializeJson(payload, body);
+    payload["rotulo"] = rotulo;
+    store.enfileirarEvento(DEVICE_ID, "cadastrar", usuarioTag, payload, rtc, rtcOK);
 
-    JsonDocument resp;
-    int code = apiRequest("POST", "/api/kiosk/cadastrar", body, resp);
-    if (code == 401) return;
-    msgStatus = resp["msg"] | "Erro ao cadastrar";
-    msgErro = (code != 200);
+    msgStatus = "Cadastrado: " + rotulo;
+    msgErro = false;
     desenharTelaCadLer();
   }
   else if (telaAtual == TELA_OCORRENCIA) {
+    JsonObject it = buscarItemFisicoLocal(codigo);
+    if (it.isNull()) {
+      msgStatus = "Item nao cadastrado: " + codigo;
+      msgErro = true;
+      desenharTelaOcorrencia();
+      return;
+    }
+    String est = it["estado"] | "disponivel";
+    if (tipoOcorrencia == "encontrado" && est != "perdido") {
+      msgStatus = "Item nao esta marcado como perdido";
+      msgErro = true;
+      desenharTelaOcorrencia();
+      return;
+    }
+    if (tipoOcorrencia == "danificado") it["estado"] = "manutencao";
+    else if (tipoOcorrencia == "perdido" || tipoOcorrencia == "furto") it["estado"] = "perdido";
+    else if (tipoOcorrencia == "encontrado") it["estado"] = "disponivel";
+    it["resp"] = "";
+    store.salvarCatalogo();
+
     JsonDocument payload;
     payload["codigo"] = codigo;
     payload["origem"] = origem;
     payload["tipo"] = tipoOcorrencia;
     payload["quantidade"] = 1;
-    String body;
-    serializeJson(payload, body);
+    store.enfileirarEvento(DEVICE_ID, "ocorrencia", usuarioTag, payload, rtc, rtcOK);
 
-    JsonDocument resp;
-    int code = apiRequest("POST", "/api/kiosk/ocorrencia", body, resp);
-    if (code == 401) return;
-    msgStatus = resp["msg"] | "Erro ao registrar ocorrencia";
-    msgErro = (code != 200);
+    msgStatus = "Ocorrencia " + tipoOcorrencia + ": " + String(it["rotulo"] | codigo);
+    msgErro = false;
     desenharTelaOcorrencia();
   }
   else if (telaAtual == TELA_CONFERENCIA && confAberta) {
+    JsonObject it = buscarItemFisicoLocal(codigo);
+    if (it.isNull()) {
+      msgStatus = "Codigo nao cadastrado: " + codigo;
+      msgErro = true;
+      desenharTelaConferencia();
+      return;
+    }
+    String rotulo = it["rotulo"] | codigo;
+    String chave = "|" + rotulo + "|";
+    if (confLidosLista.indexOf(chave) >= 0) {
+      msgStatus = "Ja lido: " + rotulo;
+      msgErro = false;
+      desenharTelaConferencia();
+      return;
+    }
+    confLidosLista += rotulo + "|";
+    confLidos++;
     JsonDocument payload;
     payload["codigo"] = codigo;
     payload["origem"] = origem;
-    String body;
-    serializeJson(payload, body);
-
-    JsonDocument resp;
-    int code = apiRequest("POST", "/api/kiosk/conferencia/ler", body, resp);
-    if (code == 401) return;
-    if (code == 200) {
-      confTotal = resp["total"] | confTotal;
-      confLidos = resp["lidos"] | confLidos;
-      confEmp = resp["emprestados"] | confEmp;
-      confFaltando = resp["faltando"] | confFaltando;
-    }
-    msgStatus = resp["msg"] | "Erro na leitura";
-    msgErro = (code != 200);
+    store.enfileirarEvento(DEVICE_ID, "conferencia_ler", usuarioTag, payload, rtc, rtcOK);
+    msgStatus = "OK: " + rotulo + " (" + String(confLidos) + "/" + String(confTotal) + ")";
+    msgErro = false;
     desenharTelaConferencia();
   }
   else if (telaAtual == TELA_INVENTARIO) {
-    JsonDocument resp;
-    int code = apiRequest("GET", "/api/kiosk/consulta?codigo=" + urlEncode(codigo), "", resp);
-    if (code == 401) return;
-    msgStatus = resp["msg"] | "Erro na consulta";
-    msgErro = (code != 200 || !(resp["encontrado"] | false));
+    JsonObject it = buscarItemFisicoLocal(codigo);
+    if (!it.isNull()) {
+      String r = String(it["rotulo"] | "") + ": " + String(it["estado"] | "");
+      String resp = it["resp"] | "";
+      if (resp.length() > 0) r += " (" + resp + ")";
+      msgStatus = r;
+      msgErro = false;
+    } else {
+      JsonObject tq = buscarTipoQtdLocal(codigo);
+      if (!tq.isNull()) {
+        msgStatus = String(tq["nome"] | "") + ": " + String(tq["disp"] | 0) + "/" + String(tq["tot"] | 0);
+        msgErro = false;
+      } else {
+        msgStatus = "Nao cadastrado: " + codigo;
+        msgErro = true;
+      }
+    }
     desenharTelaInventario();
   }
   else if (telaAtual == TELA_AULA_AUTORIZAR && origem == "nfc") {
+    JsonObject mon = buscarUsuarioPorTag(codigo);
+    if (mon.isNull() || String(mon["tipo"] | "") != "monitor") {
+      msgStatus = "Cracha nao pertence a um monitor";
+      msgErro = true;
+      desenharTelaAutorizar();
+      return;
+    }
+    JsonObject au = store.catalogo["autorizacoes"].as<JsonArray>().add<JsonObject>();
+    au["monitor_id"] = mon["id"] | 0;
+    au["autorizador_id"] = usuarioId;
+    au["autorizador"] = usuarioNome;
+    store.salvarCatalogo();
+
     JsonDocument payload;
     payload["tag"] = codigo;
-    String body;
-    serializeJson(payload, body);
+    store.enfileirarEvento(DEVICE_ID, "aula_autorizar", usuarioTag, payload, rtc, rtcOK);
 
-    JsonDocument resp;
-    int code = apiRequest("POST", "/api/kiosk/aula/autorizar", body, resp);
-    if (code == 401) return;
-    msgStatus = resp["msg"] | "Erro ao autorizar monitor";
-    msgErro = (code != 200);
+    msgStatus = String(mon["nome"] | "Monitor") + " autorizado!";
+    msgErro = false;
     desenharTelaAutorizar();
   }
 }
 
-void enviarMovimentacaoQuantidade(const char* operacao) {
+void enviarMovimentacaoQuantidadeLocal(const char* operacao) {
+  JsonObject tq = buscarTipoQtdLocal(qtdCodigo);
+  if (tq.isNull()) {
+    desenharTelaEmprestimo();
+    return;
+  }
+  int disp = tq["disp"] | 0;
+  int tot = tq["tot"] | 0;
+  if (strcmp(operacao, "emprestar") == 0) {
+    if (disp < qtdSel) {
+      msgStatus = "So ha " + String(disp) + " disponiveis";
+      msgErro = true;
+      desenharTelaEmprestimo();
+      return;
+    }
+    tq["disp"] = disp - qtdSel;
+  } else {
+    if (disp + qtdSel > tot) {
+      msgStatus = "Devolucao excede total (" + String(tot) + ")";
+      msgErro = true;
+      desenharTelaEmprestimo();
+      return;
+    }
+    tq["disp"] = disp + qtdSel;
+  }
+  store.salvarCatalogo();
+
   JsonDocument payload;
   payload["codigo"] = qtdCodigo;
   payload["origem"] = qtdOrigem;
   payload["modalidade"] = modoEmprestimo;
   payload["operacao"] = operacao;
   payload["quantidade"] = qtdSel;
-  String body;
-  serializeJson(payload, body);
+  store.enfileirarEvento(DEVICE_ID, "movimentar", usuarioTag, payload, rtc, rtcOK);
 
-  JsonDocument resp;
-  int code = apiRequest("POST", "/api/kiosk/movimentar", body, resp);
-  if (code == 401) return;
-  msgStatus = resp["msg"] | "Erro";
-  msgErro = (code != 200);
+  msgStatus = String(strcmp(operacao, "emprestar") == 0 ? "EMPRESTADO " : "DEVOLVIDO ") +
+              String(qtdSel) + "x " + qtdNome + " (" + String(tq["disp"] | 0) + "/" + String(tot) + ")";
+  msgErro = false;
   desenharTelaEmprestimo();
 }
 
-void enviarEncerramentoAula(int nota) {
+void encerrarAulaLocal(int nota) {
   JsonDocument payload;
   payload["decisao"] = aulaDecisao;
   payload["feedback"] = nota;
-  String body;
-  serializeJson(payload, body);
+  store.enfileirarEvento(DEVICE_ID, "aula_encerrar", usuarioTag, payload, rtc, rtcOK);
 
-  JsonDocument resp;
-  int code = apiRequest("POST", "/api/kiosk/aula/encerrar", body, resp);
-  if (code == 401) return;
-  if (code == 200) {
-    aulaAberta = false;
-    aulaNome = "";
-    aulaItensAbertos = 0;
-    msgStatus = resp["msg"] | "Aula encerrada";
-    msgErro = false;
-    desenharTelaAula();
-  } else {
-    msgStatus = resp["msg"] | "Erro ao encerrar aula";
-    msgErro = true;
-    desenharTelaFeedback();
+  // Remove aula aberta do cache local
+  JsonArray aulas = store.catalogo["aulas"].as<JsonArray>();
+  for (size_t i = 0; i < aulas.size(); i++) {
+    if ((aulas[i]["docente_id"] | 0) == usuarioId) {
+      aulas.remove(i);
+      break;
+    }
   }
+  store.salvarCatalogo();
+
+  msgStatus = "Aula encerrada (nota " + String(nota) + "/5)";
+  msgErro = false;
+  desenharTelaAula();
 }
 
 // =====================================================================
@@ -1050,14 +1283,28 @@ void processarToque() {
   int y = constrain(map(p.y, TOUCH_MIN_Y, TOUCH_MAX_Y, 0, 240), 0, 239);
 
   if (telaAtual == TELA_LOGIN) {
-    if (dentro(x, y, 200, 194, 110, 36)) {
+    if (dentro(x, y, 198, 194, 112, 36)) {
+      msgStatus = "Sincronizando...";
+      msgErro = false;
+      desenharTelaLogin();
       if (WiFi.status() != WL_CONNECTED) {
-        WiFi.reconnect();
-        delay(600);
+        WiFi.begin(WIFI_SSID, WIFI_PASS);
+        unsigned long t0 = millis();
+        while (WiFi.status() != WL_CONNECTED && millis() - t0 < 5000) delay(200);
       }
-      sincronizarPingERtc();
-      msgStatus = servidorOK ? "Servidor conectado!" : "Servidor inacessivel";
-      msgErro = !servidorOK;
+      if (WiFi.status() == WL_CONNECTED) {
+        sincronizarFila();
+        bool snapOk = baixarSnapshot();
+        enviarHeartbeat();
+        msgStatus = (store.pendentes == 0 && (snapOk || servidorOK))
+                        ? "Sincronizado com sucesso!"
+                        : (servidorOK ? ("Restam " + String(store.pendentes) + " pendente(s)") : "Servidor inacessivel");
+        msgErro = !servidorOK;
+      } else {
+        ajustarCanalOfflineSeNecessario();
+        msgStatus = "Sem Wi-Fi. Operando offline.";
+        msgErro = true;
+      }
       desenharTelaLogin();
     }
     return;
@@ -1066,29 +1313,28 @@ void processarToque() {
   renovarAtividade();
 
   if (telaAtual == TELA_MENU) {
-    // SAIR no cabecalho
     if (dentro(x, y, 250, 0, 70, 34)) {
-      JsonDocument resp;
-      apiRequest("POST", "/api/kiosk/logout", "{}", resp);
       encerrarSessaoLocal("");
       return;
     }
     if (dentro(x, y, 10, 54, 145, 54)) {
-      msgStatus = "Pronto para leitura.";
+      msgStatus = "Pronto para leitura (NFC ou QR S3).";
       msgErro = false;
       desenharTelaEmprestimo();
     } else if (dentro(x, y, 165, 54, 145, 54)) {
       msgStatus = "";
       msgErro = false;
-      if (carregarStatusAula()) desenharTelaAula();
+      desenharTelaAula();
     } else if (dentro(x, y, 10, 116, 145, 54)) {
-      msgStatus = "Aproxime NFC/QR para consultar um item.";
+      msgStatus = "Aproxime NFC/QR para consultar.";
       msgErro = false;
-      if (carregarInventario(0)) desenharTelaInventario();
+      invPag = 0;
+      desenharTelaInventario();
     } else if (dentro(x, y, 165, 116, 145, 54)) {
       msgStatus = "";
       msgErro = false;
-      if (carregarTipos(0)) desenharTelaCadTipo();
+      tiposPag = 0;
+      desenharTelaCadTipo();
     } else if (dentro(x, y, 10, 178, 145, 54)) {
       msgStatus = "Selecione o tipo e aproxime o item.";
       msgErro = false;
@@ -1096,7 +1342,7 @@ void processarToque() {
     } else if (dentro(x, y, 165, 178, 145, 54)) {
       msgStatus = "";
       msgErro = false;
-      if (carregarConferencia()) desenharTelaConferencia();
+      desenharTelaConferencia();
     }
   }
   else if (telaAtual == TELA_EMPRESTIMO) {
@@ -1115,29 +1361,36 @@ void processarToque() {
     }
   }
   else if (telaAtual == TELA_QUANTIDADE) {
-    if (dentro(x, y, 10, 82, 54, 42)) { qtdSel = max(1, qtdSel - 5); desenharTelaQuantidade(); }
-    else if (dentro(x, y, 70, 82, 54, 42)) { qtdSel = max(1, qtdSel - 1); desenharTelaQuantidade(); }
-    else if (dentro(x, y, 196, 82, 54, 42)) { qtdSel = min(max(1, qtdTotal), qtdSel + 1); desenharTelaQuantidade(); }
-    else if (dentro(x, y, 256, 82, 54, 42)) { qtdSel = min(max(1, qtdTotal), qtdSel + 5); desenharTelaQuantidade(); }
-    else if (dentro(x, y, 10, 138, 145, 44)) { enviarMovimentacaoQuantidade("emprestar"); }
-    else if (dentro(x, y, 165, 138, 145, 44)) { enviarMovimentacaoQuantidade("devolver"); }
-    else if (dentro(x, y, 180, 194, 130, 38)) { desenharTelaEmprestimo(); }
+    if (dentro(x, y, 10, 82, 54, 42))        { qtdSel = max(1, qtdSel - 5); desenharTelaQuantidade(); }
+    else if (dentro(x, y, 70, 82, 54, 42))   { qtdSel = max(1, qtdSel - 1); desenharTelaQuantidade(); }
+    else if (dentro(x, y, 196, 82, 54, 42))  { qtdSel = min(max(1, qtdTotal), qtdSel + 1); desenharTelaQuantidade(); }
+    else if (dentro(x, y, 256, 82, 54, 42))  { qtdSel = min(max(1, qtdTotal), qtdSel + 5); desenharTelaQuantidade(); }
+    else if (dentro(x, y, 10, 138, 145, 44)) { enviarMovimentacaoQuantidadeLocal("emprestar"); }
+    else if (dentro(x, y, 165, 138, 145, 44)){ enviarMovimentacaoQuantidadeLocal("devolver"); }
+    else if (dentro(x, y, 180, 194, 130, 38)){ desenharTelaEmprestimo(); }
   }
   else if (telaAtual == TELA_AULA) {
     if (podeGerenciarAula && !aulaAberta && dentro(x, y, 10, 114, 300, 40)) {
-      JsonDocument resp;
-      int code = apiRequest("POST", "/api/kiosk/aula/iniciar", "{}", resp);
-      if (code == 401) return;
-      atualizarAulaDoJson(resp["aula"]);
-      msgStatus = resp["msg"] | "Erro";
-      msgErro = (code != 200);
+      bool relOk = false;
+      String ts = store.formatarTimestamp(rtc, rtcOK, relOk);
+      JsonObject nova = store.catalogo["aulas"].as<JsonArray>().add<JsonObject>();
+      nova["id"] = 0;
+      nova["docente_id"] = usuarioId;
+      nova["nome"] = usuarioNome + " - " + ts.substring(0, 16);
+      nova["itens_abertos"] = 0;
+      store.salvarCatalogo();
+
+      JsonDocument payload;
+      store.enfileirarEvento(DEVICE_ID, "aula_iniciar", usuarioTag, payload, rtc, rtcOK);
+      msgStatus = "Aula iniciada!";
+      msgErro = false;
       desenharTelaAula();
     } else if (podeGerenciarAula && aulaAberta && dentro(x, y, 10, 114, 145, 40)) {
       msgStatus = "Aguardando cracha do monitor...";
       msgErro = false;
       desenharTelaAutorizar();
     } else if (podeGerenciarAula && aulaAberta && dentro(x, y, 165, 114, 145, 40)) {
-      carregarStatusAula();
+      atualizarEstadoAulaLocal();
       msgStatus = "";
       msgErro = false;
       if (aulaItensAbertos > 0) {
@@ -1154,7 +1407,7 @@ void processarToque() {
   else if (telaAtual == TELA_AULA_AUTORIZAR) {
     if (dentro(x, y, 180, 194, 130, 38)) {
       msgStatus = "";
-      if (carregarStatusAula()) desenharTelaAula();
+      desenharTelaAula();
     }
   }
   else if (telaAtual == TELA_AULA_DECISAO) {
@@ -1171,7 +1424,7 @@ void processarToque() {
   else if (telaAtual == TELA_AULA_FEEDBACK) {
     for (int i = 0; i < 5; i++) {
       if (dentro(x, y, 10 + i * 61, 84, 56, 56)) {
-        enviarEncerramentoAula(i + 1);
+        encerrarAulaLocal(i + 1);
         return;
       }
     }
@@ -1180,69 +1433,68 @@ void processarToque() {
     }
   }
   else if (telaAtual == TELA_INVENTARIO) {
-    if (dentro(x, y, 10, 194, 85, 38) && invPag > 0) {
-      if (carregarInventario(invPag - 1)) desenharTelaInventario();
-    } else if (dentro(x, y, 102, 194, 92, 38) && invPag + 1 < invPaginas) {
-      if (carregarInventario(invPag + 1)) desenharTelaInventario();
-    } else if (dentro(x, y, 202, 194, 108, 38)) {
-      desenharTelaMenu();
-    }
+    if (dentro(x, y, 10, 194, 85, 38) && invPag > 0)                 { invPag--; desenharTelaInventario(); }
+    else if (dentro(x, y, 102, 194, 92, 38) && invPag + 1 < invPaginas) { invPag++; desenharTelaInventario(); }
+    else if (dentro(x, y, 202, 194, 108, 38))                        { desenharTelaMenu(); }
   }
   else if (telaAtual == TELA_CAD_TIPO) {
-    for (int i = 0; i < tiposCount; i++) {
-      if (dentro(x, y, 10, 40 + i * 36, 300, 30)) {
-        tipoSelecionadoId = tiposLista[i].id;
-        tipoSelecionadoNome = tiposLista[i].nome;
-        msgStatus = "Aguardando leitura...";
-        msgErro = false;
-        desenharTelaCadLer();
-        return;
+    int inicio = tiposPag * 4;
+    int idx = 0, slot = 0;
+    for (JsonObject t : store.catalogo["tipos"].as<JsonArray>()) {
+      if ((t["qtd"] | 0) != 0) continue;
+      if (idx >= inicio && slot < 4) {
+        if (dentro(x, y, 10, 40 + slot * 36, 300, 30)) {
+          tipoSelecionadoId = t["id"] | 0;
+          tipoSelecionadoNome = t["nome"] | "";
+          msgStatus = "Aguardando leitura...";
+          msgErro = false;
+          desenharTelaCadLer();
+          return;
+        }
+        slot++;
       }
+      idx++;
     }
-    if (dentro(x, y, 10, 194, 85, 38) && tiposPag > 0) {
-      if (carregarTipos(tiposPag - 1)) desenharTelaCadTipo();
-    } else if (dentro(x, y, 102, 194, 92, 38) && tiposPag + 1 < tiposPaginas) {
-      if (carregarTipos(tiposPag + 1)) desenharTelaCadTipo();
-    } else if (dentro(x, y, 202, 194, 108, 38)) {
-      desenharTelaMenu();
-    }
+    if (dentro(x, y, 10, 194, 85, 38) && tiposPag > 0)                    { tiposPag--; desenharTelaCadTipo(); }
+    else if (dentro(x, y, 102, 194, 92, 38) && tiposPag + 1 < tiposPaginas) { tiposPag++; desenharTelaCadTipo(); }
+    else if (dentro(x, y, 202, 194, 108, 38))                             { desenharTelaMenu(); }
   }
   else if (telaAtual == TELA_CAD_LER) {
-    if (dentro(x, y, 10, 194, 150, 38)) {
-      if (carregarTipos(tiposPag)) desenharTelaCadTipo();
-    } else if (dentro(x, y, 170, 194, 140, 38)) {
-      desenharTelaMenu();
-    }
+    if (dentro(x, y, 10, 194, 150, 38))      { desenharTelaCadTipo(); }
+    else if (dentro(x, y, 170, 194, 140, 38)){ desenharTelaMenu(); }
   }
   else if (telaAtual == TELA_OCORRENCIA) {
-    if (dentro(x, y, 10, 38, 72, 34))       { tipoOcorrencia = "danificado"; desenharTelaOcorrencia(); }
-    else if (dentro(x, y, 86, 38, 72, 34))  { tipoOcorrencia = "perdido";    desenharTelaOcorrencia(); }
-    else if (dentro(x, y, 162, 38, 72, 34)) { tipoOcorrencia = "encontrado"; desenharTelaOcorrencia(); }
-    else if (dentro(x, y, 238, 38, 72, 34)) { tipoOcorrencia = "furto";      desenharTelaOcorrencia(); }
-    else if (dentro(x, y, 180, 194, 130, 38)) { desenharTelaMenu(); }
+    if (dentro(x, y, 10, 38, 72, 34))        { tipoOcorrencia = "danificado"; desenharTelaOcorrencia(); }
+    else if (dentro(x, y, 86, 38, 72, 34))   { tipoOcorrencia = "perdido";    desenharTelaOcorrencia(); }
+    else if (dentro(x, y, 162, 38, 72, 34))  { tipoOcorrencia = "encontrado"; desenharTelaOcorrencia(); }
+    else if (dentro(x, y, 238, 38, 72, 34))  { tipoOcorrencia = "furto";      desenharTelaOcorrencia(); }
+    else if (dentro(x, y, 180, 194, 130, 38)){ desenharTelaMenu(); }
   }
   else if (telaAtual == TELA_CONFERENCIA) {
     if (!confAberta && dentro(x, y, 10, 80, 300, 44)) {
-      JsonDocument resp;
-      int code = apiRequest("POST", "/api/kiosk/conferencia/iniciar", "{}", resp);
-      if (code == 401) return;
-      if (code == 200) {
-        confAberta = resp["aberta"] | true;
-        confTotal = resp["total"] | 0;
-        confLidos = resp["lidos"] | 0;
-        confEmp = resp["emprestados"] | 0;
-        confFaltando = resp["faltando"] | 0;
+      confAberta = true;
+      confLidos = 0;
+      confLidosLista = "|";
+      confTotal = 0;
+      confEmp = 0;
+      for (JsonObject it : store.catalogo["itens"].as<JsonArray>()) {
+        String e = it["estado"] | "";
+        if (e != "perdido" && e != "removido") {
+          confTotal++;
+          if (e == "emprestado") confEmp++;
+        }
       }
-      msgStatus = resp["msg"] | "Conferencia iniciada";
-      msgErro = (code != 200);
+      JsonDocument payload;
+      store.enfileirarEvento(DEVICE_ID, "conferencia_iniciar", usuarioTag, payload, rtc, rtcOK);
+      msgStatus = "Conferencia iniciada!";
+      msgErro = false;
       desenharTelaConferencia();
     } else if (confAberta && dentro(x, y, 10, 194, 150, 38)) {
-      JsonDocument resp;
-      int code = apiRequest("POST", "/api/kiosk/conferencia/encerrar", "{}", resp);
-      if (code == 401) return;
-      if (code == 200) confAberta = false;
-      msgStatus = resp["msg"] | "Conferencia encerrada";
-      msgErro = (code != 200);
+      confAberta = false;
+      JsonDocument payload;
+      store.enfileirarEvento(DEVICE_ID, "conferencia_encerrar", usuarioTag, payload, rtc, rtcOK);
+      msgStatus = "Encerrada: " + String(confLidos) + "/" + String(confTotal) + " lidos";
+      msgErro = false;
       desenharTelaConferencia();
     } else if (dentro(x, y, 170, 194, 140, 38)) {
       desenharTelaMenu();
@@ -1251,7 +1503,7 @@ void processarToque() {
 }
 
 // =====================================================================
-// POLLING DE QR CODES DA ESTACAO OPTICA (ESP32-S3 -> SERVIDOR -> CYD)
+// CONSUMO DE QR (ESP-NOW DIRETO DA S3 + POLLING OPCIONAL DO SIMULADOR)
 // =====================================================================
 bool telaAceitaQR() {
   return telaAtual == TELA_EMPRESTIMO ||
@@ -1261,19 +1513,36 @@ bool telaAceitaQR() {
          (telaAtual == TELA_CONFERENCIA && confAberta);
 }
 
-void verificarFilaQR() {
-  if (!telaAceitaQR() || WiFi.status() != WL_CONNECTED) return;
+void verificarEspNow() {
+  if (!espNowTemQR) return;
+  char copia[96];
+  portENTER_CRITICAL(&espNowMux);
+  strncpy(copia, espNowCodigoBuf, sizeof(copia));
+  espNowTemQR = false;
+  portEXIT_CRITICAL(&espNowMux);
+
+  String codigo = String(copia);
+  codigo.trim();
+  if (codigo.length() > 0 && telaAceitaQR()) {
+    Serial.println("[ESP-NOW] QR recebido da S3: " + codigo);
+    processarCodigo(codigo, "qr");
+  }
+}
+
+void verificarSimuladorWeb() {
+  if (!servidorOK || !telaAceitaQR() || WiFi.status() != WL_CONNECTED) return;
   if (millis() - ultimoPollQR < POLL_QR_MS) return;
   ultimoPollQR = millis();
 
-  JsonDocument resp;
-  int code = apiRequest("GET", "/api/kiosk/leitura", "", resp, false);
-  if (code == 200 && !resp["codigo"].isNull()) {
-    String codigo = resp["codigo"] | "";
-    String origem = resp["origem"] | "qr";
-    if (codigo.length() > 0) {
-      Serial.println("[QR S3] Recebido via servidor: " + codigo);
-      processarCodigo(codigo, origem);
+  String respStr;
+  int code = httpChamar("GET", "/api/kiosk/leitura", "", respStr);
+  if (code == 200) {
+    JsonDocument doc;
+    if (!deserializeJson(doc, respStr) && !doc["codigo"].isNull()) {
+      String codigo = doc["codigo"] | "";
+      if (codigo.length() > 0) {
+        processarCodigo(codigo, doc["origem"] | "qr");
+      }
     }
   }
 }
@@ -1283,18 +1552,20 @@ void verificarFilaQR() {
 // =====================================================================
 void setup() {
   Serial.begin(115200);
-  Serial.println("\n[DEX0199] Iniciando Terminal Kiosk (CYD)...");
+  Serial.println("\n[DEX0199] Iniciando Terminal Kiosk Offline-First (CYD)...");
 
   pinMode(TFT_BL, OUTPUT);
   digitalWrite(TFT_BL, HIGH);
   tft.init();
   tft.setRotation(1);
   tft.fillScreen(COR_FUNDO);
-  desenharCabecalho("DEX0199 - INICIANDO");
+  desenharCabecalho("INICIANDO...");
   tft.setTextColor(COR_BRANCO, COR_FUNDO);
   tft.setTextSize(1);
   tft.setCursor(12, 50);
-  tft.print("Inicializando touch, NFC e Wi-Fi...");
+  tft.print("Montando LittleFS, NFC, RTC e ESP-NOW...");
+
+  store.begin();
 
   touchSPI.begin(XPT2046_CLK, XPT2046_MISO, XPT2046_MOSI, XPT2046_CS);
   ts.begin(touchSPI);
@@ -1302,7 +1573,7 @@ void setup() {
 
   I2CExt.begin(I2C_SDA, I2C_SCL, 100000);
   rtcOK = rtc.begin(&I2CExt);
-  Serial.println(rtcOK ? "[RTC] DS3231 detectado." : "[RTC] Nao detectado (opcional).");
+  Serial.println(rtcOK ? "[RTC] DS3231 detectado." : "[RTC] Nao detectado (usando horario estimado).");
 
   nfc.begin();
   uint32_t ver = nfc.getFirmwareVersion();
@@ -1311,61 +1582,82 @@ void setup() {
     nfcOK = true;
     Serial.printf("[NFC] PN532 OK (v%d.%d)\n", (ver >> 16) & 0xFF, (ver >> 8) & 0xFF);
   } else {
-    Serial.println("[NFC] PN532 nao respondeu no barramento I2C (SDA=27, SCL=22).");
+    Serial.println("[NFC] PN532 nao respondeu (SDA=27, SCL=22).");
   }
 
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   unsigned long t0 = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 10000) {
-    delay(250);
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 5000) {
+    delay(200);
   }
+
+  iniciarEspNow();
   if (WiFi.status() == WL_CONNECTED) {
     Serial.println("[WiFi] Conectado! IP: " + WiFi.localIP().toString());
-    sincronizarPingERtc();
+    sincronizarFila();
+    baixarSnapshot();
     enviarHeartbeat();
   } else {
-    Serial.println("[WiFi] Nao conectou no boot.");
+    ajustarCanalOfflineSeNecessario();
+    Serial.println("[WiFi] Offline no boot — operando 100% localmente.");
   }
 
   desenharTelaLogin();
 }
 
 void loop() {
-  // Heartbeat periodico
-  if (millis() - ultimoHeartbeat >= HEARTBEAT_MS) {
-    ultimoHeartbeat = millis();
-    if (WiFi.status() == WL_CONNECTED) {
-      enviarHeartbeat();
-    } else {
-      WiFi.reconnect();
-    }
-  }
+  unsigned long agora = millis();
 
-  // Expiracao local da sessao (TTL sincronizado com o servidor)
-  if (telaAtual != TELA_LOGIN && (millis() - inicioAtividade > sessaoTtlMs)) {
-    encerrarSessaoLocal("Sessao expirada por inatividade.");
-  }
-
-  // Touch
+  // 1. Prioridade maxima: interface fisica (Touch, ESP-NOW da S3, NFC)
   processarToque();
+  verificarEspNow();
 
-  // Polling de QR Codes lidos pela ESP32-S3
-  verificarFilaQR();
-
-  // Leitura NFC
-  if (nfcOK && (millis() - ultimoNFC >= NFC_COOLDOWN_MS)) {
+  if (nfcOK && (agora - ultimoNFC >= NFC_COOLDOWN_MS)) {
     uint8_t uid[7];
     uint8_t uidLen = 0;
-    if (nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLen, 50)) {
+    if (nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLen, 40)) {
       ultimoNFC = millis();
       String uidTxt = formatarUID(uid, uidLen);
       Serial.println("[NFC] Tag lida: " + uidTxt);
       if (telaAtual == TELA_LOGIN) {
-        realizarLogin(uidTxt);
+        realizarLoginLocal(uidTxt);
       } else {
         processarCodigo(uidTxt, "nfc");
       }
     }
+  }
+
+  // 2. Expiracao local da sessao
+  if (telaAtual != TELA_LOGIN && (agora - inicioAtividade > sessaoTtlMs)) {
+    encerrarSessaoLocal("Sessao expirada por inatividade.");
+  }
+
+  // 3. Reconexao Wi-Fi suave em segundo plano (sem travar operacao offline)
+  if (WiFi.status() != WL_CONNECTED) {
+    servidorOK = false;
+    if (agora - ultimoRetryWifi >= WIFI_RETRY_MS) {
+      ultimoRetryWifi = agora;
+      WiFi.reconnect();
+    }
+  } else {
+    // 4. Sincronizacao automatica quando houver Wi-Fi
+    if (store.pendentes > 0 && (agora - ultimoSync >= SYNC_INTERVAL_MS)) {
+      ultimoSync = agora;
+      if (sincronizarFila() && store.pendentes == 0) {
+        baixarSnapshot();
+        if (telaAtual == TELA_LOGIN) desenharTelaLogin();
+      }
+    }
+    if (store.pendentes == 0 && (agora - ultimoSnapshot >= SNAPSHOT_INTERVAL_MS)) {
+      ultimoSnapshot = agora;
+      baixarSnapshot();
+    }
+    if (agora - ultimoHeartbeat >= HEARTBEAT_MS) {
+      ultimoHeartbeat = agora;
+      enviarHeartbeat();
+    }
+    verificarSimuladorWeb();
   }
 }

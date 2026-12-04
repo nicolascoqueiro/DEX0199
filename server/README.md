@@ -44,10 +44,12 @@ A suíte sobe um servidor real em porta temporária com banco SQLite novo e test
 
 ## Principais Rotas da API
 
-### Dispositivos (cabeçalho `X-Api-Key`)
+### Dispositivos e Sincronização Offline (cabeçalho `X-Api-Key`)
 - `GET /api/ping` — verifica status e retorna `epoch` + fuso horário para sincronizar o RTC.
-- `POST /api/dispositivos/heartbeat` — registra dispositivo (`kiosk` ou `camera`) online no painel.
-- `POST /api/camera/leitura` — usado pela `ESP32-S3` para enviar cada QR Code lido.
+- `POST /api/dispositivos/heartbeat` — registra dispositivo (`kiosk` ou `camera`) online no painel (incluindo contagem de eventos pendentes na CYD).
+- `GET /api/sync/snapshot` — retorna catálogo compacto (`usuarios`, `tipos`, `itens`, `aulas`, `autorizacoes`) para cache local na `LittleFS` da CYD.
+- `POST /api/sync/lote` — recebe lote de eventos offline da CYD, ordena cronologicamente pelo horário do RTC, garante idempotência por `uuid` e registra eventuais conflitos em auditoria sem travar a fila.
+- `POST /api/camera/leitura` — usado pela `ESP32-S3` (quando online) para registrar leituras no painel.
 - `POST /api/kiosk/login` — valida UID NFC do crachá e devolve `token` de sessão + TTL.
 - `GET /api/kiosk/leitura` — consome a leitura mais recente enviada pela câmera.
 

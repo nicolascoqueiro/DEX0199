@@ -4,16 +4,17 @@
  * Responsavel por:
  *  - Capturar frames em escala de cinza (QVGA 320x240) via esp_camera;
  *  - Decodificar QR Codes localmente usando o modulo QrReader (qr_reader.h/cpp + quirc);
- *  - Enviar cada codigo lido para o servidor local Python/SQLite:
- *      POST http://<SERVER_HOST>:<SERVER_PORT>/api/camera/leitura
- *  - Enviar heartbeat periodico para o painel web (/api/dispositivos/heartbeat);
- *  - Disponibilizar pagina de diagnostico em http://<IP_DA_S3>/ com preview
- *    em tempo real (/capture) e status ao vivo (/api/status).
+ *  - Enviar cada codigo lido DIRETAMENTE para o Terminal CYD via ESP-NOW
+ *    (funciona 100% sem Wi-Fi / sem roteador / sem internet);
+ *  - Quando houver Wi-Fi, tambem reportar heartbeat e preview em http://<IP_DA_S3>/ .
  */
 
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <WebServer.h>
+#include <esp_now.h>
+#include <esp_wifi.h>
 #include <ArduinoJson.h>
 #include "esp_camera.h"
 #include "img_converters.h"
@@ -21,6 +22,7 @@
 #include "config.h"
 #include "camera_pins.h"
 #include "qr_reader.h"
+#include "dex_espnow.h"
 
 WebServer web(80);
 static QrReader qrReader;
@@ -36,9 +38,15 @@ static SemaphoreHandle_t camMutex = nullptr;
 
 // Estado compartilhado
 static bool cameraOK = false;
+static bool espNowOK = false;
+static uint32_t espNowSeq = 0;
+static unsigned long espNowEnviados = 0;
 static unsigned long ultimoEnvioStatus = 0;
 static unsigned long ultimoHeartbeat = 0;
+static unsigned long ultimoRetryWifi = 0;
 static unsigned long ultimoLogStatus = 0;
+
+static const uint8_t BROADCAST_MAC[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
 // =====================================================================
 // FEEDBACK VISUAL
@@ -58,25 +66,89 @@ void piscarLed(int vezes = 2, int ms = 80)
 }
 
 // =====================================================================
-// COMUNICACAO COM O SERVIDOR LOCAL PYTHON
+// ESP-NOW (ENVIO DIRETO S3 -> CYD, COM OU SEM WI-FI)
 // =====================================================================
-bool enviarLeituraServidor(const String &codigo)
+void iniciarEspNow()
 {
+  if (esp_now_init() != ESP_OK)
+  {
+    Serial.println("[ESP-NOW] Falha ao iniciar.");
+    return;
+  }
+  esp_now_peer_info_t peer = {};
+  memcpy(peer.peer_addr, BROADCAST_MAC, 6);
+  peer.channel = 0; // usa o canal atual do radio Wi-Fi (roteador ou canal 1 offline)
+  peer.encrypt = false;
+  if (esp_now_add_peer(&peer) == ESP_OK)
+  {
+    espNowOK = true;
+    Serial.println("[ESP-NOW] Transmissor broadcast pronto!");
+  }
+  else
+  {
+    Serial.println("[ESP-NOW] Falha ao adicionar peer broadcast.");
+  }
+}
+
+bool enviarQrEspNow(const String &codigo)
+{
+  if (!espNowOK)
+    return false;
   if (WiFi.status() != WL_CONNECTED)
   {
-    Serial.println("[HTTP] Wi-Fi desconectado, leitura nao enviada.");
-    return false;
+    esp_wifi_set_channel(DEX_ESPNOW_OFFLINE_CH, WIFI_SECOND_CHAN_NONE);
   }
 
+  DexQrPacket pkt = {};
+  pkt.magic = DEX_ESPNOW_MAGIC;
+  pkt.keyHash = dexHashKey(API_KEY);
+  pkt.seq = ++espNowSeq;
+  strncpy(pkt.deviceId, DEVICE_ID, sizeof(pkt.deviceId) - 1);
+  strncpy(pkt.codigo, codigo.c_str(), sizeof(pkt.codigo) - 1);
+
+  esp_err_t err = esp_now_send(BROADCAST_MAC, (const uint8_t *)&pkt, sizeof(pkt));
+  if (err == ESP_OK)
+  {
+    espNowEnviados++;
+    Serial.printf("[ESP-NOW] QR enviado direto para CYD (seq=%lu): %s\n",
+                  (unsigned long)pkt.seq, codigo.c_str());
+    return true;
+  }
+  Serial.printf("[ESP-NOW] Falha ao enviar: 0x%x\n", err);
+  return false;
+}
+
+// =====================================================================
+// COMUNICACAO OPCIONAL COM SERVIDOR CENTRAL (QUANDO HA WI-FI)
+// =====================================================================
+int httpPost(const String &path, const String &body)
+{
+  if (WiFi.status() != WL_CONNECTED)
+    return -1;
+
+  String url = String(SERVER_URL) + path;
   HTTPClient http;
-  String url = String("http://") + SERVER_HOST + ":" + String(SERVER_PORT) + "/api/camera/leitura";
+  WiFiClientSecure clientSec;
   http.setTimeout(HTTP_TIMEOUT_MS);
-  if (!http.begin(url))
-    return false;
+
+  bool ok = url.startsWith("https://")
+                ? (clientSec.setInsecure(), http.begin(clientSec, url))
+                : http.begin(url);
+  if (!ok)
+    return -1;
 
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Api-Key", API_KEY);
   http.addHeader("X-Dispositivo", DEVICE_ID);
+  int code = http.POST(body);
+  http.end();
+  return code;
+}
+
+bool enviarLeituraServidor(const String &codigo)
+{
+  if (WiFi.status() != WL_CONNECTED)
+    return false;
 
   JsonDocument payload;
   payload["dispositivo"] = DEVICE_ID;
@@ -85,18 +157,9 @@ bool enviarLeituraServidor(const String &codigo)
   String body;
   serializeJson(payload, body);
 
-  int httpCode = http.POST(body);
-  String resp = (httpCode > 0) ? http.getString() : "";
-  http.end();
-
+  int httpCode = httpPost("/api/camera/leitura", body);
   ultimoEnvioStatus = (httpCode > 0) ? (unsigned long)httpCode : 0;
-  if (httpCode == 200)
-  {
-    Serial.println("[SRV] Leitura aceita: " + codigo);
-    return true;
-  }
-  Serial.printf("[SRV] Falha HTTP %d: %s\n", httpCode, resp.c_str());
-  return false;
+  return httpCode == 200;
 }
 
 void enviarHeartbeat()
@@ -104,18 +167,7 @@ void enviarHeartbeat()
   if (WiFi.status() != WL_CONNECTED)
     return;
 
-  HTTPClient http;
-  String url = String("http://") + SERVER_HOST + ":" + String(SERVER_PORT) + "/api/dispositivos/heartbeat";
-  http.setTimeout(HTTP_TIMEOUT_MS);
-  if (!http.begin(url))
-    return;
-
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("X-Api-Key", API_KEY);
-  http.addHeader("X-Dispositivo", DEVICE_ID);
-
   QrReaderStats st = qrReader.stats();
-
   JsonDocument payload;
   payload["id"] = DEVICE_ID;
   payload["tipo"] = "camera";
@@ -125,13 +177,14 @@ void enviarHeartbeat()
   info["rssi"] = WiFi.RSSI();
   info["camera"] = cameraOK;
   info["qr_pronto"] = st.ready;
+  info["espnow"] = espNowOK;
+  info["espnow_tx"] = espNowEnviados;
   info["lidos"] = st.codesDecoded;
   info["decode_ms"] = st.lastDecodeMs;
   String body;
   serializeJson(payload, body);
 
-  http.POST(body);
-  http.end();
+  httpPost("/api/dispositivos/heartbeat", body);
 }
 
 // =====================================================================
@@ -220,12 +273,10 @@ void processarFrameQR()
   if (!cameraOK || !qrReader.isReady() || qrFrameBuf == nullptr)
     return;
 
-  int w = 0;
-  int h = 0;
+  int w = 0, h = 0;
   size_t len = 0;
   bool copiado = false;
 
-  // Segura o mutex da camera apenas o tempo de copiar o frame (<1ms)
   if (xSemaphoreTake(camMutex, pdMS_TO_TICKS(150)) == pdTRUE)
   {
     camera_fb_t *fb = esp_camera_fb_get();
@@ -251,7 +302,13 @@ void processarFrameQR()
   if (res.valid && res.isNew)
   {
     Serial.printf("[QR] Lido (%lu ms, v%d): %s\n", res.decodeMs, res.version, res.payload.c_str());
-    if (enviarLeituraServidor(res.payload))
+
+    // 1. Sempre envia direto para a CYD via ESP-NOW (funciona sem Wi-Fi!)
+    bool okRadio = enviarQrEspNow(res.payload);
+    // 2. Se houver Wi-Fi, tambem registra no servidor para o painel web
+    bool okSrv = enviarLeituraServidor(res.payload);
+
+    if (okRadio || okSrv)
     {
       piscarLed(2, 60);
     }
@@ -298,10 +355,10 @@ void configurarWebDiagnostico()
       "<div class='box'>"
     );
     html += "<b>Dispositivo:</b> " + String(DEVICE_ID) + "<br>";
-    html += "<b>Servidor:</b> http://" + String(SERVER_HOST) + ":" + String(SERVER_PORT) + "<br>";
-    html += "<b>Camera:</b> <span id='st_cam'>--</span> | <b>Leitor QR:</b> <span id='st_qr'>--</span><br>";
+    html += "<b>Servidor:</b> " + String(SERVER_URL) + "<br>";
+    html += "<b>Camera:</b> <span id='st_cam'>--</span> | <b>QR:</b> <span id='st_qr'>--</span> | <b>ESP-NOW:</b> <span id='st_now'>--</span><br>";
     html += "<b>Frames QR:</b> <span id='st_frames'>0</span> | <b>Detectados:</b> <span id='st_det'>0</span> | <b>Decode:</b> <span id='st_ms'>0</span> ms<br>";
-    html += "<b>Total lidos:</b> <span id='st_lidos'>0</span> | <b>Ultimo HTTP:</b> <span id='st_http'>0</span><br>";
+    html += "<b>Total lidos:</b> <span id='st_lidos'>0</span> | <b>ESP-NOW TX:</b> <span id='st_tx'>0</span> | <b>HTTP:</b> <span id='st_http'>0</span><br>";
     html += "<b>Ultimo QR:</b> <code id='st_code' class='qr'>(nenhum)</code><br>";
     html += "<b>Ultimo erro QR:</b> <span id='st_err'>-</span>";
     html += "</div>";
@@ -323,10 +380,12 @@ void configurarWebDiagnostico()
       "  fetch('/api/status').then(r=>r.json()).then(d=>{"
       "    document.getElementById('st_cam').textContent=d.camera?'OK':'ERRO';"
       "    document.getElementById('st_qr').textContent=d.qr_pronto?'OK':'ERRO';"
+      "    document.getElementById('st_now').textContent=d.espnow?'OK':'ERRO';"
       "    document.getElementById('st_frames').textContent=d.frames_qr;"
       "    document.getElementById('st_det').textContent=d.detectados;"
       "    document.getElementById('st_ms').textContent=d.decode_ms;"
       "    document.getElementById('st_lidos').textContent=d.lidos;"
+      "    document.getElementById('st_tx').textContent=d.espnow_tx;"
       "    document.getElementById('st_http').textContent=d.http_status;"
       "    document.getElementById('st_code').textContent=d.ultimo_qr||'(nenhum)';"
       "    document.getElementById('st_err').textContent=d.ultimo_erro||'-';"
@@ -374,6 +433,8 @@ void configurarWebDiagnostico()
     doc["id"] = DEVICE_ID;
     doc["camera"] = cameraOK;
     doc["qr_pronto"] = st.ready;
+    doc["espnow"] = espNowOK;
+    doc["espnow_tx"] = espNowEnviados;
     doc["frames_qr"] = st.framesProcessed;
     doc["detectados"] = st.codesDetected;
     doc["lidos"] = st.codesDecoded;
@@ -399,8 +460,8 @@ void configurarWebDiagnostico()
 void setup()
 {
   Serial.begin(115200);
-  delay(1500);
-  Serial.println("\n[DEX0199] Iniciando Estacao Optica (ESP32-S3)...");
+  delay(1000);
+  Serial.println("\n[DEX0199] Iniciando Estacao Optica Offline-First (ESP32-S3)...");
 
 #if STATUS_LED_PIN >= 0
   pinMode(STATUS_LED_PIN, OUTPUT);
@@ -411,16 +472,18 @@ void setup()
   cameraOK = iniciarCamera();
 
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   Serial.print("[WiFi] Conectando");
   unsigned long t0 = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000)
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 8000)
   {
     delay(300);
     Serial.print(".");
   }
   Serial.println();
 
+  iniciarEspNow();
   configurarWebDiagnostico();
 
   if (WiFi.status() == WL_CONNECTED)
@@ -432,10 +495,11 @@ void setup()
   }
   else
   {
-    Serial.println("[WiFi] Nao conectou no boot; tentara reconectar.");
+    esp_wifi_set_channel(DEX_ESPNOW_OFFLINE_CH, WIFI_SECOND_CHAN_NONE);
+    Serial.println("[WiFi] Offline no boot — enviando QRs direto para CYD via ESP-NOW (canal 1).");
   }
 
-  // Task dedicada no core 0 com 24KB de stack para decodificacao QR (libera o core 1 para o servidor web)
+  // Task dedicada no core 0 com 24KB de stack para decodificacao QR
   if (cameraOK && qrReader.isReady())
   {
     xTaskCreatePinnedToCore(taskLeitorQR, "qr_task", 24576, nullptr, 1, nullptr, 0);
@@ -444,38 +508,37 @@ void setup()
 
 void loop()
 {
+  unsigned long agora = millis();
+
   if (WiFi.status() == WL_CONNECTED)
   {
     web.handleClient();
-  }
-
-  if (millis() - ultimoHeartbeat >= HEARTBEAT_MS)
-  {
-    ultimoHeartbeat = millis();
-    if (WiFi.status() == WL_CONNECTED)
+    if (agora - ultimoHeartbeat >= HEARTBEAT_MS)
     {
+      ultimoHeartbeat = agora;
       enviarHeartbeat();
     }
-    else
-    {
-      WiFi.reconnect();
-    }
   }
-  if (millis() - ultimoLogStatus >= 3000)
+  else if (agora - ultimoRetryWifi >= WIFI_RETRY_MS)
   {
-    ultimoLogStatus = millis();
+    ultimoRetryWifi = agora;
+    WiFi.reconnect();
+  }
+
+  if (agora - ultimoLogStatus >= 3000)
+  {
+    ultimoLogStatus = agora;
     QrReaderStats st = qrReader.stats();
-    Serial.printf("[STATUS] WiFi=%s IP=%s CAM=%s QR=%s frames=%lu det=%lu lidos=%lu decode=%lums ultimo='%s' err='%s'\n",
+    Serial.printf("[STATUS] WiFi=%s ESPNOW=%s(tx=%lu) CAM=%s QR=%s frames=%lu lidos=%lu decode=%lums ultimo='%s'\n",
                   WiFi.status() == WL_CONNECTED ? "OK" : "OFF",
-                  WiFi.localIP().toString().c_str(),
+                  espNowOK ? "OK" : "ERRO",
+                  espNowEnviados,
                   cameraOK ? "OK" : "ERRO",
                   st.ready ? "OK" : "ERRO",
                   st.framesProcessed,
-                  st.codesDetected,
                   st.codesDecoded,
                   st.lastDecodeMs,
-                  st.lastCode.c_str(),
-                  st.lastError.c_str());
+                  st.lastCode.c_str());
   }
 
   delay(1);

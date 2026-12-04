@@ -2,28 +2,33 @@
 
 Sistema embarcado distribuído para controle de inventário, empréstimos (`BANCADA` e `CASA`), gestão de aulas (experiências pedagógicas), ocorrências, conferência de estoque e coleta de feedback em laboratórios Maker.
 
-## Arquitetura do MVP
+## Arquitetura do MVP (Offline-First + Sincronização Automática)
 
-Em vez de guardar dados apenas na RAM da placa, o MVP integra **as duas ESP32** a um **servidor local Python + SQLite** rodando em qualquer computador (ou Raspberry Pi) na mesma rede Wi-Fi, acompanhado de um **painel web administrativo**.
+Pensado para **ambientes escolares onde o Wi-Fi falha**, o sistema opera **100% offline** nas placas e sincroniza automaticamente com o servidor central (local ou na nuvem) assim que encontra conexão:
 
 ```
-┌─────────────────────────────┐         Wi-Fi / HTTP JSON         ┌──────────────────────────────────┐
-│  Estação Óptica (ESP32-S3)  │ ─── POST /api/camera/leitura ───► │    Servidor Local (Python 3)     │
-│  Câmera OV2640 + quirc QR   │                                   │    server/dex_server.py :8000    │
-└─────────────────────────────┘                                   │                                  │
-                                                                  │  • Banco SQLite (database/schema)│
-┌─────────────────────────────┐      Wi-Fi / HTTP JSON (API)      │  • Triggers de integridade       │
-│  Terminal Kiosk (ESP32 CYD) │ ◄───────────────────────────────► │  • Painel Web (http://PC:8000/)  │
-│  Touch 2.8" + NFC PN532     │    login, emprestimo, aula,       └──────────────────────────────────┘
-│  (+ RTC DS3231 opcional)    │    ocorrencia, conferencia, QR
-└─────────────────────────────┘
+┌─────────────────────────────┐   ESP-NOW (sem Wi-Fi!)   ┌──────────────────────────────────┐
+│  Estação Óptica (ESP32-S3)  │ ───────────────────────► │    Terminal Kiosk (ESP32 CYD)    │
+│  Câmera + QrReader (quirc)  │                          │  Touch 2.8" + NFC PN532 + RTC    │
+└─────────────────────────────┘                          │  LittleFS (~900 KB):             │
+                                                         │   • /catalogo.json (cache local) │
+                                                         │   • /fila.jsonl (eventos offline)│
+                                                         └────────────────┬─────────────────┘
+                                                                          │
+                                                Quando houver Wi-Fi       │ POST /api/sync/lote
+                                                (HTTP local ou HTTPS)     ▼ GET  /api/sync/snapshot
+                                                         ┌──────────────────────────────────┐
+                                                         │   Servidor Central + Painel Web  │
+                                                         │   server/dex_server.py (SQLite)  │
+                                                         │   • Ordem cronológica (RTC)      │
+                                                         │   • Idempotência por UUID        │
+                                                         └──────────────────────────────────┘
 ```
 
 ### Por que essa arquitetura?
-- **Persistência real e íntegra:** todos os cadastros, empréstimos, aulas, ocorrências e feedbacks ficam salvos no banco SQLite com triggers de validação (`database/schema/`).
-- **Zero dependências no servidor:** o servidor usa apenas a biblioteca padrão do Python 3 (`sqlite3`, `http.server`). Não precisa instalar `pip` nem configurar servidor externo.
-- **Integração desacoplada entre as ESP32:** a câmera ESP32-S3 publica os QR Codes lidos na fila do servidor, e o Terminal CYD consome automaticamente na tela em que o usuário está. Você pode inclusive testar o CYD **sem a câmera** usando o simulador de QR no painel web.
-- **Gestão prática:** cadastrar novos crachás NFC, tipos de itens, resolver ocorrências e ver histórico/alertas fica muito mais fácil pelo painel web no navegador.
+- **Funciona sem internet e sem roteador:** a CYD valida login, empréstimos, devoluções, aulas, ocorrências e conferências direto na flash interna (`LittleFS`, ~900 KB = milhares de eventos), enquanto a câmera S3 envia os QR Codes direto para a CYD via rádio **ESP-NOW** (~5 ms).
+- **Sincronização automática e segura:** ao reconectar no Wi-Fi, a CYD envia a fila `/fila.jsonl` em lotes para `/api/sync/lote` (processados em **ordem cronológica** pelo horário do RTC e sem duplicação graças ao UUID de cada evento), remove apenas os confirmados e atualiza seu catálogo local (`/api/sync/snapshot`).
+- **Servidor configurável (escola ou nuvem):** o servidor Python + SQLite (zero dependências externas) aceita tanto IP local (`http://192.168.1.100:8000`) quanto URL na nuvem (`https://...`), bastando ajustar `SERVER_URL` no `config.h`.
 
 ---
 

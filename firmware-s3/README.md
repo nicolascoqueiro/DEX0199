@@ -32,6 +32,6 @@ As pinagens completas estão em [camera_pins.h](camera_pins.h).
 - **USB CDC On Boot:** `Enabled` (para ver os logs no Monitor Serial pela porta USB nativa)
 - **Partition Scheme:** `Huge APP (3MB No OTA/1MB SPIFFS)` (recomendado; também cabe em `Default 4MB`)
 
-## Integração com o Servidor
-- A cada QR Code decodificado, envia `POST http://<SERVER_HOST>:8000/api/camera/leitura` com `{"dispositivo":"s3-01","codigo":"...","origem":"qr"}`.
-- A cada 15 segundos, envia `POST /api/dispositivos/heartbeat` para aparecer como **online** no painel web.
+## Integração com a CYD (ESP-NOW Offline) e com o Servidor
+- A cada QR Code decodificado, a S3 envia **imediatamente via ESP-NOW** (`dex_espnow.h`) direto para a CYD — funciona mesmo sem Wi-Fi e sem roteador (canal 1 quando offline; canal do roteador quando conectada ao mesmo Wi-Fi da CYD).
+- Quando houver Wi-Fi, também envia `POST <SERVER_URL>/api/camera/leitura` (para log no painel web) e `POST /api/dispositivos/heartbeat` a cada 20 segundos.

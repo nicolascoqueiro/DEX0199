@@ -93,10 +93,17 @@ async function carregarResumo() {
 
   document.getElementById("resumo-dispositivos").innerHTML = r.dispositivos.length
     ? `<table><thead><tr><th>ID</th><th>Tipo</th><th>IP</th><th>Status</th><th>Último contato</th></tr></thead><tbody>` +
-      r.dispositivos.map((d) => `<tr>
-        <td class="mono">${esc(d.id)}</td><td>${esc(d.tipo)}</td><td class="mono">${esc(d.ip || "-")}</td>
-        <td><span class="badge ${d.online ? "badge-ok" : "badge-muted"}">${d.online ? "online" : "offline"}</span></td>
-        <td class="mono">${esc(d.ultimo_contato)}</td></tr>`).join("") + `</tbody></table>`
+      r.dispositivos.map((d) => {
+        let pend = "";
+        try {
+          const info = d.info ? JSON.parse(d.info) : null;
+          if (info && info.pendentes > 0) pend = ` <span class="badge badge-warn">${info.pendentes} pend.</span>`;
+        } catch (_) {}
+        return `<tr>
+          <td class="mono">${esc(d.id)}</td><td>${esc(d.tipo)}</td><td class="mono">${esc(d.ip || "-")}</td>
+          <td><span class="badge ${d.online ? "badge-ok" : "badge-muted"}">${d.online ? "online" : "offline"}</span>${pend}</td>
+          <td class="mono">${esc(d.ultimo_contato)}</td></tr>`;
+      }).join("") + `</tbody></table>`
     : `<p class="empty">Nenhuma ESP32 conectada ainda. Configure SERVER_HOST e ligue os dispositivos.</p>`;
 
   document.getElementById("resumo-aulas").innerHTML = r.aulas_abertas.length

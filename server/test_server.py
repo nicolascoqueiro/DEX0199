@@ -269,6 +269,58 @@ class TestDEX0199(unittest.TestCase):
                 if path == "/backup.db":
                     self.assertTrue(data.startswith(b"SQLite format 3\x00"))
 
+    def test_08_sync_offline_em_lote_e_snapshot(self):
+        # 1. Baixar snapshot para cache local da CYD
+        st, snap = self.req("GET", "/api/sync/snapshot", headers=self.kh())
+        self.assertEqual(st, 200, snap)
+        self.assertTrue(snap["ok"])
+        self.assertGreaterEqual(len(snap["usuarios"]), 2)
+        self.assertEqual(len(snap["itens"]), 5)
+
+        # 2. Enviar lote fora de ordem (servidor deve ordenar cronologicamente!)
+        from datetime import datetime, timedelta
+        t1 = (datetime.now() - timedelta(minutes=10)).strftime("%Y-%m-%d %H:%M:%S")
+        t2 = (datetime.now() - timedelta(minutes=8)).strftime("%Y-%m-%d %H:%M:%S")
+        t3 = (datetime.now() - timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S")
+        t4 = (datetime.now() - timedelta(minutes=2)).strftime("%Y-%m-%d %H:%M:%S")
+
+        lote = {
+            "dispositivo": "cyd-01",
+            "eventos": [
+                # Emprestimo chega antes no JSON, mas tem timestamp posterior ao iniciar aula
+                {"uuid": "ev-2", "op": "movimentar", "data": t2, "relogio_confiavel": 1,
+                 "usuario_tag": "4D:87:4E:07",
+                 "payload": {"codigo": "DEX-0001", "origem": "qr", "modalidade": "bancada", "operacao": "emprestar"}},
+                {"uuid": "ev-1", "op": "aula_iniciar", "data": t1, "relogio_confiavel": 1,
+                 "usuario_tag": "4D:87:4E:07", "payload": {}},
+                {"uuid": "ev-3", "op": "movimentar", "data": t3, "relogio_confiavel": 1,
+                 "usuario_tag": "4D:87:4E:07",
+                 "payload": {"codigo": "DEX-0001", "origem": "qr", "modalidade": "bancada", "operacao": "devolver"}},
+                {"uuid": "ev-4", "op": "aula_encerrar", "data": t4, "relogio_confiavel": 1,
+                 "usuario_tag": "4D:87:4E:07",
+                 "payload": {"decisao": "sem_pendencia", "feedback": 5}},
+                # Evento com conflito (item inexistente) nao deve travar o lote
+                {"uuid": "ev-5", "op": "movimentar", "data": t4, "relogio_confiavel": 0,
+                 "usuario_tag": "4D:87:4E:07",
+                 "payload": {"codigo": "NAO-EXISTE", "origem": "qr", "modalidade": "casa", "operacao": "emprestar"}},
+            ],
+        }
+        st, r = self.req("POST", "/api/sync/lote", lote, self.kh())
+        self.assertEqual(st, 200, r)
+        self.assertEqual(r["aplicados"], 4)
+        self.assertEqual(r["conflitos"], 1)
+        self.assertEqual(len(r["confirmados"]), 5)
+
+        # 3. Reenviar o mesmo lote deve ser 100% idempotente
+        st, r2 = self.req("POST", "/api/sync/lote", lote, self.kh())
+        self.assertEqual(st, 200, r2)
+        self.assertEqual(r2["aplicados"], 0)
+        self.assertEqual(r2["duplicados"], 5)
+
+        # 4. Conflito deve aparecer na auditoria
+        st, aud = self.req("GET", "/api/admin/auditoria?alertas=1", headers=self.ah())
+        self.assertTrue(any(a["evento"] == "sync_conflito" for a in aud["auditoria"]))
+
 
 
 if __name__ == "__main__":

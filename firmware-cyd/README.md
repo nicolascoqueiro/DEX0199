@@ -19,12 +19,19 @@ Edite [config.h](config.h):
 ```cpp
 #define WIFI_SSID   "SUA_REDE"
 #define WIFI_PASS   "SUA_SENHA"
-#define SERVER_HOST "192.168.1.100" // IP exibido ao rodar `python server/dex_server.py`
-#define SERVER_PORT 8000
+#define SERVER_URL  "http://192.168.1.100:8000" // ou https://... na nuvem
 #define API_KEY     "dex0199-chave-local"
 ```
 
-Na Arduino IDE, selecione a placa **ESP32 Dev Module** e grave [firmware-cyd.ino](firmware-cyd.ino).
+### Configurações na Arduino IDE (importante para o modo offline!)
+- **Board:** `ESP32 Dev Module`
+- **Partition Scheme:** **`Huge APP (3MB No OTA/1MB SPIFFS)`** — garante ~3 MB de espaço para o firmware (uso ~40%) e ~900 KB de `LittleFS` na flash interna para armazenar o catálogo local (`/catalogo.json`) e a fila offline (`/fila.jsonl`, comporta milhares de eventos sem precisar de cartão SD).
+
+Grave [firmware-cyd.ino](firmware-cyd.ino).
+
+## Modo Offline-First e ESP-NOW
+- Mesmo sem Wi-Fi, o terminal continua operando normalmente: autentica crachás pelo cache local, recebe QR Codes direto da ESP32-S3 via **ESP-NOW** (canal 1 quando offline, ou no canal do roteador quando ambos estão no Wi-Fi) e grava cada ação em `/fila.jsonl` com timestamp do RTC `DS3231`.
+- O cabeçalho exibe `ONLINE` / `OFFLINE` e `PEND:N` (quantidade de eventos aguardando envio). Assim que o Wi-Fi conecta, os eventos são sincronizados automaticamente em lotes (`/api/sync/lote`). Também é possível forçar a sincronização tocando em **SINCRONIZAR** na tela de login.
 
 ## Pinagem
 

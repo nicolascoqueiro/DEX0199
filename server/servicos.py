@@ -34,10 +34,12 @@ class ErroNegocio(Exception):
 class Ctx:
     """Contexto da requisicao: usuario autenticado e dispositivo de origem."""
 
-    def __init__(self, usuario=None, dispositivo=None, sessao_id=None):
+    def __init__(self, usuario=None, dispositivo=None, sessao_id=None, data_evento=None, relogio_confiavel=1):
         self.usuario = usuario
         self.dispositivo = dispositivo
         self.sessao_id = sessao_id
+        self.data_evento = data_evento
+        self.relogio_confiavel = 1 if relogio_confiavel else 0
 
 
 # ---------------------------------------------------------------------------
@@ -126,15 +128,17 @@ def _inserir_registro(conn, ctx, tipo, item_fisico_id=None, item_tipo_id=None, q
                       modalidade=None, autorizador_id=None, experiencia_id=None, ocorrencia_id=None,
                       inventario_sessao_id=None, feedback_id=None, leitor=None, observacao=None,
                       usuario_id=None):
+    data_reg = (ctx.data_evento if ctx and ctx.data_evento else None) or agora()
+    rel_ok = ctx.relogio_confiavel if ctx else 1
     cur = conn.execute(
         """INSERT INTO registro (uuid, tipo, data, item_fisico_id, item_tipo_id, quantidade, modalidade,
                usuario_id, autorizador_id, experiencia_id, ocorrencia_id, inventario_sessao_id,
-               feedback_id, leitor, dispositivo_id, observacao)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-        (novo_uuid(), tipo, agora(), item_fisico_id, item_tipo_id, quantidade, modalidade,
+               feedback_id, leitor, dispositivo_id, relogio_confiavel, observacao)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (novo_uuid(), tipo, data_reg, item_fisico_id, item_tipo_id, quantidade, modalidade,
          usuario_id if usuario_id is not None else ctx.usuario["id"], autorizador_id, experiencia_id,
          ocorrencia_id, inventario_sessao_id, feedback_id, leitor,
-         ctx.dispositivo if ctx else None, observacao))
+         ctx.dispositivo if ctx else None, rel_ok, observacao))
     return cur.lastrowid
 
 
@@ -1185,3 +1189,188 @@ def mensagem_integridade(exc):
     if txt.startswith("FOREIGN KEY constraint failed"):
         return "Referencia invalida"
     return txt
+
+
+# ---------------------------------------------------------------------------
+# Sincronizacao offline-first (CYD -> Servidor central)
+# ---------------------------------------------------------------------------
+
+def _tz_offset_s():
+    import time
+    return -time.altzone if time.localtime().tm_isdst > 0 else -time.timezone
+
+
+def sync_snapshot(conn):
+    """Retorna catalogo compacto para cache local na flash (LittleFS) da CYD."""
+    import time
+    usuarios = [
+        {"id": r["id"], "nome": r["nome"], "tipo": r["tipo"], "tag": r["tag_nfc"]}
+        for r in conn.execute(
+            "SELECT id, nome, tipo, tag_nfc FROM usuario WHERE ativo = 1 AND tag_nfc <> ? ORDER BY id",
+            (TAG_PAINEL,))
+    ]
+    tipos = []
+    for r in conn.execute("SELECT * FROM item_tipo WHERE ativo = 1 ORDER BY nome"):
+        d = {"id": r["id"], "nome": r["nome"], "qtd": r["controla_quantidade"]}
+        if r["controla_quantidade"]:
+            d["cod"] = r["codigo"] or ""
+            d["tot"] = r["qntd_total"]
+            d["disp"] = r["qntd_disponivel"]
+        tipos.append(d)
+
+    itens = [
+        {"id": r["id"], "tipo_id": r["item_tipo_id"], "rotulo": r["rotulo"],
+         "nfc": r["tag_nfc"] or "", "qr": r["qr_code"] or "",
+         "estado": r["estado"], "resp": r["responsavel"] or ""}
+        for r in conn.execute(
+            """SELECT f.id, f.item_tipo_id, f.rotulo, f.tag_nfc, f.qr_code, f.estado, u.nome AS responsavel
+               FROM item_fisico f
+               LEFT JOIN emprestimo_aberto e ON e.item_fisico_id = f.id
+               LEFT JOIN usuario u ON u.id = e.usuario_id
+               WHERE f.estado <> 'removido'
+               ORDER BY f.id""")
+    ]
+    aulas = [
+        {"id": r["id"], "docente_id": r["docente_gerador_id"], "nome": r["nome"],
+         "itens_abertos": r["qntd_itens_abertos"]}
+        for r in conn.execute(
+            "SELECT id, docente_gerador_id, nome, qntd_itens_abertos FROM experiencia WHERE status = 'aberta' ORDER BY id DESC")
+    ]
+    autorizacoes = [
+        {"monitor_id": r["monitor_id"], "autorizador_id": r["autorizador_id"],
+         "autorizador": r["autorizador_nome"], "expira_em": r["expira_em"] or ""}
+        for r in conn.execute(
+            """SELECT a.monitor_id, a.autorizador_id, a.expira_em, u.nome AS autorizador_nome
+               FROM autorizacao_sessao a JOIN usuario u ON u.id = a.autorizador_id
+               WHERE a.revogada = 0 AND a.sem_autorizacao = 0
+                 AND (a.expira_em IS NULL OR a.expira_em > ?)""", (agora(),))
+    ]
+    return {
+        "ok": True,
+        "hora": agora(),
+        "epoch": int(time.time()),
+        "tz_offset_s": _tz_offset_s(),
+        "ttl_sessao_min": cfg_int(conn, "ttl_sessao_minutos", 5),
+        "ttl_aut_h": cfg_int(conn, "ttl_autorizacao_horas", 2),
+        "prazo_casa_dias": cfg_int(conn, "prazo_casa_dias", 7),
+        "usuarios": usuarios,
+        "tipos": tipos,
+        "itens": itens,
+        "aulas": aulas,
+        "autorizacoes": autorizacoes,
+    }
+
+
+def _validar_data_evento(data_txt):
+    if not data_txt:
+        return None
+    try:
+        _dt(str(data_txt).strip())
+        return str(data_txt).strip()
+    except ValueError:
+        return None
+
+
+def _executar_evento_offline(conn, ctx, op, p):
+    if op == "aula_iniciar":
+        return iniciar_aula(conn, ctx)
+    if op == "aula_autorizar":
+        return autorizar_monitor(conn, ctx, p.get("tag"))
+    if op == "aula_encerrar":
+        return encerrar_aula(conn, ctx, p.get("decisao"), p.get("feedback"), p.get("comentario"))
+    if op == "cadastrar":
+        return cadastrar_item(conn, ctx, codigo=p.get("codigo"), origem=p.get("origem", "nfc"),
+                              tipo_id=p.get("tipo_id"), rotulo=p.get("rotulo"))
+    if op == "movimentar":
+        return movimentar(conn, ctx, p.get("codigo"), p.get("origem", "nfc"),
+                          p.get("modalidade", "bancada"), p.get("operacao", "auto"), p.get("quantidade"))
+    if op == "ocorrencia":
+        return registrar_ocorrencia(conn, ctx, p.get("codigo"), p.get("origem", "nfc"),
+                                    p.get("tipo", "outro"), p.get("quantidade", 1), p.get("descricao"))
+    if op == "conferencia_iniciar":
+        return iniciar_conferencia(conn, ctx)
+    if op == "conferencia_ler":
+        return ler_conferencia(conn, ctx, p.get("codigo"), p.get("origem", "nfc"))
+    if op == "conferencia_encerrar":
+        return encerrar_conferencia(conn, ctx)
+    raise ErroNegocio("Operacao offline desconhecida: %s" % op, 400)
+
+
+def sync_lote(conn, dispositivo, eventos):
+    """Recebe lote de eventos gravados offline pela CYD e aplica em ordem cronologica.
+
+    Cada evento possui um uuid unico; reenvios sao idempotentes.
+    Conflitos de negocio sao registrados em auditoria sem travar o restante da fila.
+    """
+    import time
+    if not isinstance(eventos, list):
+        raise ErroNegocio("Campo 'eventos' deve ser uma lista", 400)
+
+    # Ordenacao cronologica (preservando ordem original em caso de empate)
+    ordenados = sorted(enumerate(eventos), key=lambda par: (str((par[1] or {}).get("data") or ""), par[0]))
+
+    confirmados = []
+    aplicados = 0
+    duplicados = 0
+    conflitos = 0
+
+    for _, ev in ordenados:
+        if not isinstance(ev, dict):
+            continue
+        ev_uuid = str(ev.get("uuid") or "").strip()
+        op = str(ev.get("op") or "").strip()
+        if not ev_uuid or not op:
+            continue
+
+        ja = conn.execute("SELECT uuid FROM sync_evento_aplicado WHERE uuid = ?", (ev_uuid,)).fetchone()
+        if ja is not None:
+            confirmados.append(ev_uuid)
+            duplicados += 1
+            continue
+
+        data_ev = _validar_data_evento(ev.get("data"))
+        rel_ok = 1 if (ev.get("relogio_confiavel", 1) in (1, True, "1") and data_ev is not None) else 0
+        data_para_gravar = data_ev or agora()
+
+        uid_tag = normalizar_uid(ev.get("usuario_tag") or "")
+        u = conn.execute("SELECT * FROM usuario WHERE tag_nfc = ?", (uid_tag,)).fetchone() if uid_tag else None
+        if u is None:
+            u = usuario_painel(conn)
+
+        ctx = Ctx(usuario=u, dispositivo=dispositivo, data_evento=data_para_gravar, relogio_confiavel=rel_ok)
+        payload = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
+
+        try:
+            res = _executar_evento_offline(conn, ctx, op, payload)
+            conn.execute(
+                """INSERT OR IGNORE INTO sync_evento_aplicado
+                   (uuid, dispositivo_id, op, data_evento, aplicado_em, status, msg)
+                   VALUES (?,?,?,?,?,'ok',?)""",
+                (ev_uuid, dispositivo, op, data_para_gravar, agora(), res.get("msg", "")))
+            confirmados.append(ev_uuid)
+            aplicados += 1
+        except (ErroNegocio, sqlite3.IntegrityError) as exc:
+            msg_erro = exc.msg if isinstance(exc, ErroNegocio) else mensagem_integridade(exc)
+            with transacao(conn):
+                auditar(conn, u["id"], "sync_conflito",
+                        {"uuid": ev_uuid, "op": op, "data": data_para_gravar, "dispositivo": dispositivo,
+                         "erro": msg_erro, "payload": payload}, alerta=True)
+                conn.execute(
+                    """INSERT OR IGNORE INTO sync_evento_aplicado
+                       (uuid, dispositivo_id, op, data_evento, aplicado_em, status, msg)
+                       VALUES (?,?,?,?,?,'conflito',?)""",
+                    (ev_uuid, dispositivo, op, data_para_gravar, agora(), msg_erro))
+            confirmados.append(ev_uuid)
+            conflitos += 1
+
+    conn.execute("UPDATE config SET valor = ?, atualizado_em = ? WHERE chave = 'ultima_sync'", (agora(), agora()))
+    return {
+        "ok": True,
+        "confirmados": confirmados,
+        "aplicados": aplicados,
+        "duplicados": duplicados,
+        "conflitos": conflitos,
+        "hora": agora(),
+        "epoch": int(time.time()),
+        "tz_offset_s": _tz_offset_s(),
+    }

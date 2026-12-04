@@ -114,6 +114,19 @@ def r_camera_leitura(h, conn, ctx, q, corpo, m):
     return S.registrar_leitura(conn, disp, corpo.get("codigo"), corpo.get("origem", "qr"))
 
 
+# ---- sincronizacao offline-first (CYD <-> servidor central) ----
+
+@rota("GET", "/api/sync/snapshot", "dispositivo")
+def r_sync_snapshot(h, conn, ctx, q, corpo, m):
+    return S.sync_snapshot(conn)
+
+
+@rota("POST", "/api/sync/lote", "dispositivo")
+def r_sync_lote(h, conn, ctx, q, corpo, m):
+    disp = corpo.get("dispositivo") or ctx.dispositivo or "kiosk"
+    return S.sync_lote(conn, disp, corpo.get("eventos", []))
+
+
 # ---- terminal (kiosk) ----
 
 @rota("GET", "/api/kiosk/ping", "dispositivo")
@@ -478,7 +491,8 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         caminho = url.path.rstrip("/") or "/"
         q = parse_qs(url.query)
-        kiosk = caminho.startswith("/api/kiosk") or caminho.startswith("/api/camera") or caminho.startswith("/api/dispositivos")
+        kiosk = (caminho.startswith("/api/kiosk") or caminho.startswith("/api/camera")
+                 or caminho.startswith("/api/dispositivos") or caminho.startswith("/api/sync"))
         self._silencioso = caminho in ("/api/kiosk/leitura", "/api/dispositivos/heartbeat", "/api/kiosk/ping")
 
         # arquivos estaticos do painel
