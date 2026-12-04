@@ -118,6 +118,7 @@ Mais detalhes em [firmware-s3/README.md](firmware-s3/README.md).
 | [firmware-cyd/](firmware-cyd/) | Firmware do Terminal Kiosk (ESP32-2432S028 / Cheap Yellow Display). |
 | [firmware-s3/](firmware-s3/) | Firmware da Estação Óptica (ESP32-S3 + câmera + `quirc` embutido). |
 | [docs/](docs/) | Documentação de hardware, banco de dados, aplicação e casos de uso. |
+| [docs/plano-execucao.md](docs/plano-execucao.md) | Plano de execução em 5 fases e análise de riscos para implantação escolar. |
 
 ## Licença
 
