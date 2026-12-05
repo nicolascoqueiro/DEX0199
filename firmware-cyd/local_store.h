@@ -61,14 +61,20 @@ struct LocalStore {
 
   void salvarMeta() {
     if (!fsOK) return;
-    fs::File f = LittleFS.open(PATH_META, "w");
+    fs::File f = LittleFS.open("/meta.tmp", "w");
     if (!f) return;
     JsonDocument doc;
     doc["seq"] = seq;
     doc["epoch"] = lastEpoch;
     doc["tz"] = tzOffsetS;
-    serializeJson(doc, f);
+    size_t n = serializeJson(doc, f);
     f.close();
+    if (n > 0) {
+      LittleFS.remove(PATH_META);
+      LittleFS.rename("/meta.tmp", PATH_META);
+    } else {
+      LittleFS.remove("/meta.tmp");
+    }
   }
 
   void atualizarRelogioReferencia(long epoch, long tz, RTC_DS3231& rtc, bool rtcOK) {
@@ -120,11 +126,17 @@ struct LocalStore {
 
   bool salvarCatalogo() {
     if (!fsOK) return false;
-    fs::File f = LittleFS.open(PATH_CATALOGO, "w");
+    // Escrita atomica via arquivo temporario para proteger contra queda de energia
+    fs::File f = LittleFS.open("/catalogo.tmp", "w");
     if (!f) return false;
-    serializeJson(catalogo, f);
+    size_t n = serializeJson(catalogo, f);
     f.close();
-    return true;
+    if (n == 0) {
+      LittleFS.remove("/catalogo.tmp");
+      return false;
+    }
+    LittleFS.remove(PATH_CATALOGO);
+    return LittleFS.rename("/catalogo.tmp", PATH_CATALOGO);
   }
 
   bool aplicarSnapshotJson(const String& jsonStr) {

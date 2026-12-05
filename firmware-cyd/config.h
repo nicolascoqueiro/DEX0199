@@ -10,9 +10,11 @@
 //   (garante ~3 MB para firmware + ~900 KB de LittleFS para fila offline)
 // =====================================================================
 
-// Rede Wi-Fi da escola (o terminal funciona 100% offline quando ela cai)
-#define WIFI_SSID   "SEU_WIFI_AQUI"
-#define WIFI_PASS   "SUA_SENHA_AQUI"
+// Rede Wi-Fi principal (escola) e rede secundaria opcional (ex.: hotspot do celular)
+#define WIFI_SSID     "SEU_WIFI_AQUI"
+#define WIFI_PASS     "SUA_SENHA_AQUI"
+#define WIFI_SSID_2   ""
+#define WIFI_PASS_2   ""
 
 // Endereco do servidor central (local na escola OU nuvem com https://)
 // Exemplos:

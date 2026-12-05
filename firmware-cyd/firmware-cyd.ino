@@ -101,11 +101,14 @@ unsigned long ultimoRetryWifi = 0;
 unsigned long ultimoToque = 0;
 unsigned long ultimoNFC = 0;
 
-// Buffer seguro para recepcao ESP-NOW (callback -> loop)
+// Buffer seguro para recepcao ESP-NOW + ACK (callback -> loop)
 static portMUX_TYPE espNowMux = portMUX_INITIALIZER_UNLOCKED;
 static volatile bool espNowTemQR = false;
+static volatile bool espNowEnviarAck = false;
+static volatile uint32_t espNowAckSeq = 0;
 static char espNowCodigoBuf[96] = {0};
 static uint32_t espNowKeyHashEsperado = 0;
+static const uint8_t BROADCAST_MAC[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
 // Deduplicacao de QR (evita processar 2x se chegar por ESP-NOW e pelo servidor)
 static String ultimoQrProcessado = "";
@@ -174,7 +177,7 @@ void desenharTelaOcorrencia();
 void desenharTelaConferencia();
 
 // =====================================================================
-// CALLBACK ESP-NOW (RECEBE QR DIRETO DA ESP32-S3 SEM WI-FI)
+// CALLBACK ESP-NOW (RECEBE QR DIRETO DA ESP32-S3 + ENVIA ACK)
 // =====================================================================
 #if ESP_IDF_VERSION_MAJOR >= 5
 void onEspNowRecv(const esp_now_recv_info_t* info, const uint8_t* data, int len) {
@@ -185,31 +188,60 @@ void onEspNowRecv(const uint8_t* mac, const uint8_t* data, int len) {
 #endif
   if (len != (int)sizeof(DexQrPacket)) return;
   const DexQrPacket* pkt = (const DexQrPacket*)data;
-  if (pkt->magic != DEX_ESPNOW_MAGIC) return;
+  if (pkt->magic != DEX_ESPNOW_MAGIC_QR) return;
   if (pkt->keyHash != espNowKeyHashEsperado) return;
 
   portENTER_CRITICAL_ISR(&espNowMux);
   strncpy(espNowCodigoBuf, pkt->codigo, sizeof(espNowCodigoBuf) - 1);
   espNowCodigoBuf[sizeof(espNowCodigoBuf) - 1] = '\0';
+  espNowAckSeq = pkt->seq;
+  espNowEnviarAck = true;
   espNowTemQR = true;
   portEXIT_CRITICAL_ISR(&espNowMux);
 }
 
 void iniciarEspNow() {
   espNowKeyHashEsperado = dexHashKey(API_KEY);
-  if (esp_now_init() == ESP_OK) {
-    esp_now_register_recv_cb(onEspNowRecv);
-    espNowOK = true;
-    Serial.println("[ESP-NOW] Receptor ativo!");
-  } else {
+  if (esp_now_init() != ESP_OK) {
     Serial.println("[ESP-NOW] Falha ao iniciar.");
+    return;
   }
+  esp_now_register_recv_cb(onEspNowRecv);
+  esp_now_peer_info_t peer = {};
+  memcpy(peer.peer_addr, BROADCAST_MAC, 6);
+  peer.channel = 0;
+  peer.encrypt = false;
+  esp_now_add_peer(&peer);
+  espNowOK = true;
+  Serial.println("[ESP-NOW] Receptor bidirecional ativo!");
 }
 
 void ajustarCanalOfflineSeNecessario() {
   if (WiFi.status() != WL_CONNECTED) {
+    WiFi.disconnect(false);
     esp_wifi_set_channel(DEX_ESPNOW_OFFLINE_CH, WIFI_SECOND_CHAN_NONE);
   }
+}
+
+bool conectarWifiComFallback(unsigned long timeoutMs) {
+  if (WiFi.status() == WL_CONNECTED) return true;
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  unsigned long t0 = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < timeoutMs) {
+    delay(200);
+  }
+  if (WiFi.status() == WL_CONNECTED) return true;
+
+  if (strlen(WIFI_SSID_2) > 0) {
+    Serial.println("[WiFi] Tentando rede secundaria...");
+    WiFi.disconnect(false);
+    WiFi.begin(WIFI_SSID_2, WIFI_PASS_2);
+    t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - t0 < timeoutMs) {
+      delay(200);
+    }
+  }
+  return WiFi.status() == WL_CONNECTED;
 }
 
 // =====================================================================
@@ -1288,9 +1320,7 @@ void processarToque() {
       msgErro = false;
       desenharTelaLogin();
       if (WiFi.status() != WL_CONNECTED) {
-        WiFi.begin(WIFI_SSID, WIFI_PASS);
-        unsigned long t0 = millis();
-        while (WiFi.status() != WL_CONNECTED && millis() - t0 < 5000) delay(200);
+        conectarWifiComFallback(4500);
       }
       if (WiFi.status() == WL_CONNECTED) {
         sincronizarFila();
@@ -1514,6 +1544,23 @@ bool telaAceitaQR() {
 }
 
 void verificarEspNow() {
+  if (espNowEnviarAck) {
+    uint32_t seqAck = 0;
+    portENTER_CRITICAL(&espNowMux);
+    seqAck = espNowAckSeq;
+    espNowEnviarAck = false;
+    portEXIT_CRITICAL(&espNowMux);
+
+    if (espNowOK) {
+      DexAckPacket ack = {};
+      ack.magic = DEX_ESPNOW_MAGIC_ACK;
+      ack.keyHash = espNowKeyHashEsperado;
+      ack.seq = seqAck;
+      ack.channel = (WiFi.status() == WL_CONNECTED) ? (uint8_t)WiFi.channel() : DEX_ESPNOW_OFFLINE_CH;
+      esp_now_send(BROADCAST_MAC, (const uint8_t*)&ack, sizeof(ack));
+    }
+  }
+
   if (!espNowTemQR) return;
   char copia[96];
   portENTER_CRITICAL(&espNowMux);
@@ -1587,11 +1634,8 @@ void setup() {
 
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-  unsigned long t0 = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 5000) {
-    delay(200);
-  }
+  WiFi.setAutoReconnect(false);
+  conectarWifiComFallback(5000);
 
   iniciarEspNow();
   if (WiFi.status() == WL_CONNECTED) {
@@ -1601,7 +1645,7 @@ void setup() {
     enviarHeartbeat();
   } else {
     ajustarCanalOfflineSeNecessario();
-    Serial.println("[WiFi] Offline no boot — operando 100% localmente.");
+    Serial.println("[WiFi] Offline no boot — operando 100% localmente (canal 1).");
   }
 
   desenharTelaLogin();
@@ -1634,12 +1678,19 @@ void loop() {
     encerrarSessaoLocal("Sessao expirada por inatividade.");
   }
 
-  // 3. Reconexao Wi-Fi suave em segundo plano (sem travar operacao offline)
+  // 3. Reconexao Wi-Fi periodica (estaciona no canal 1 quando offline para ouvir a S3)
   if (WiFi.status() != WL_CONNECTED) {
     servidorOK = false;
     if (agora - ultimoRetryWifi >= WIFI_RETRY_MS) {
       ultimoRetryWifi = agora;
-      WiFi.reconnect();
+      if (!conectarWifiComFallback(3500)) {
+        ajustarCanalOfflineSeNecessario();
+      } else {
+        sincronizarFila();
+        baixarSnapshot();
+        enviarHeartbeat();
+        if (telaAtual == TELA_LOGIN) desenharTelaLogin();
+      }
     }
   } else {
     // 4. Sincronizacao automatica quando houver Wi-Fi

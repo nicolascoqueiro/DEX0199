@@ -15,6 +15,7 @@
 #include <WebServer.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
+#include <esp_idf_version.h>
 #include <ArduinoJson.h>
 #include "esp_camera.h"
 #include "img_converters.h"
@@ -40,7 +41,12 @@ static SemaphoreHandle_t camMutex = nullptr;
 static bool cameraOK = false;
 static bool espNowOK = false;
 static uint32_t espNowSeq = 0;
+static uint32_t espNowKeyHash = 0;
+static volatile bool espNowAckOk = false;
+static volatile uint32_t espNowAckEsperadoSeq = 0;
+static volatile uint8_t ultimoCanalCyd = DEX_ESPNOW_OFFLINE_CH;
 static unsigned long espNowEnviados = 0;
+static unsigned long espNowAcks = 0;
 static unsigned long ultimoEnvioStatus = 0;
 static unsigned long ultimoHeartbeat = 0;
 static unsigned long ultimoRetryWifi = 0;
@@ -66,23 +72,49 @@ void piscarLed(int vezes = 2, int ms = 80)
 }
 
 // =====================================================================
-// ESP-NOW (ENVIO DIRETO S3 -> CYD, COM OU SEM WI-FI)
+// ESP-NOW (ENVIO S3 -> CYD COM ACK E VARREDURA AUTOMATICA DE CANAL)
 // =====================================================================
+#if ESP_IDF_VERSION_MAJOR >= 5
+void onEspNowAck(const esp_now_recv_info_t *info, const uint8_t *data, int len)
+{
+  (void)info;
+#else
+void onEspNowAck(const uint8_t *mac, const uint8_t *data, int len)
+{
+  (void)mac;
+#endif
+  if (len != (int)sizeof(DexAckPacket))
+    return;
+  const DexAckPacket *pkt = (const DexAckPacket *)data;
+  if (pkt->magic != DEX_ESPNOW_MAGIC_ACK)
+    return;
+  if (pkt->keyHash != espNowKeyHash)
+    return;
+  if (pkt->seq == espNowAckEsperadoSeq)
+  {
+    if (pkt->channel >= 1 && pkt->channel <= 13)
+      ultimoCanalCyd = pkt->channel;
+    espNowAckOk = true;
+  }
+}
+
 void iniciarEspNow()
 {
+  espNowKeyHash = dexHashKey(API_KEY);
   if (esp_now_init() != ESP_OK)
   {
     Serial.println("[ESP-NOW] Falha ao iniciar.");
     return;
   }
+  esp_now_register_recv_cb(onEspNowAck);
   esp_now_peer_info_t peer = {};
   memcpy(peer.peer_addr, BROADCAST_MAC, 6);
-  peer.channel = 0; // usa o canal atual do radio Wi-Fi (roteador ou canal 1 offline)
+  peer.channel = 0;
   peer.encrypt = false;
   if (esp_now_add_peer(&peer) == ESP_OK)
   {
     espNowOK = true;
-    Serial.println("[ESP-NOW] Transmissor broadcast pronto!");
+    Serial.println("[ESP-NOW] Transmissor bidirecional pronto!");
   }
   else
   {
@@ -90,32 +122,113 @@ void iniciarEspNow()
   }
 }
 
+static bool tentarEnvioNoCanal(DexQrPacket &pkt, uint8_t canal, bool trocarCanal, unsigned long esperaMs)
+{
+  if (trocarCanal)
+  {
+    esp_wifi_set_channel(canal, WIFI_SECOND_CHAN_NONE);
+  }
+  pkt.channel = canal;
+  espNowAckOk = false;
+  if (esp_now_send(BROADCAST_MAC, (const uint8_t *)&pkt, sizeof(pkt)) != ESP_OK)
+    return false;
+
+  unsigned long t0 = millis();
+  while (!espNowAckOk && (millis() - t0 < esperaMs))
+  {
+    vTaskDelay(pdMS_TO_TICKS(5));
+  }
+  return espNowAckOk;
+}
+
 bool enviarQrEspNow(const String &codigo)
 {
   if (!espNowOK)
     return false;
-  if (WiFi.status() != WL_CONNECTED)
+
+  bool wifiConectado = (WiFi.status() == WL_CONNECTED);
+  uint8_t canalInicial = wifiConectado ? (uint8_t)WiFi.channel() : ultimoCanalCyd;
+  if (canalInicial < 1 || canalInicial > 13)
+    canalInicial = DEX_ESPNOW_OFFLINE_CH;
+
+  if (!wifiConectado)
   {
-    esp_wifi_set_channel(DEX_ESPNOW_OFFLINE_CH, WIFI_SECOND_CHAN_NONE);
+    WiFi.disconnect(false);
   }
 
   DexQrPacket pkt = {};
-  pkt.magic = DEX_ESPNOW_MAGIC;
-  pkt.keyHash = dexHashKey(API_KEY);
+  pkt.magic = DEX_ESPNOW_MAGIC_QR;
+  pkt.keyHash = espNowKeyHash;
   pkt.seq = ++espNowSeq;
+  espNowAckEsperadoSeq = pkt.seq;
   strncpy(pkt.deviceId, DEVICE_ID, sizeof(pkt.deviceId) - 1);
   strncpy(pkt.codigo, codigo.c_str(), sizeof(pkt.codigo) - 1);
 
-  esp_err_t err = esp_now_send(BROADCAST_MAC, (const uint8_t *)&pkt, sizeof(pkt));
-  if (err == ESP_OK)
+  espNowEnviados++;
+  bool ok = tentarEnvioNoCanal(pkt, canalInicial, !wifiConectado, 45);
+
+  // Se nao houve ACK e estamos sem Wi-Fi, varre os canais ate achar o canal da CYD
+  if (!ok && !wifiConectado)
   {
-    espNowEnviados++;
-    Serial.printf("[ESP-NOW] QR enviado direto para CYD (seq=%lu): %s\n",
-                  (unsigned long)pkt.seq, codigo.c_str());
-    return true;
+    const uint8_t ordemCanais[] = {1, 6, 11, 2, 3, 4, 5, 7, 8, 9, 10, 12, 13};
+    for (size_t i = 0; i < sizeof(ordemCanais); i++)
+    {
+      uint8_t ch = ordemCanais[i];
+      if (ch == canalInicial)
+        continue;
+      if (tentarEnvioNoCanal(pkt, ch, true, 25))
+      {
+        ultimoCanalCyd = ch;
+        ok = true;
+        Serial.printf("[ESP-NOW] CYD encontrada no canal %u!\n", ch);
+        break;
+      }
+    }
+    if (!ok)
+    {
+      esp_wifi_set_channel(ultimoCanalCyd, WIFI_SECOND_CHAN_NONE);
+    }
   }
-  Serial.printf("[ESP-NOW] Falha ao enviar: 0x%x\n", err);
-  return false;
+
+  if (ok)
+  {
+    espNowAcks++;
+    Serial.printf("[ESP-NOW] QR confirmado pela CYD (seq=%lu, ch=%u): %s\n",
+                  (unsigned long)pkt.seq, ultimoCanalCyd, codigo.c_str());
+  }
+  else
+  {
+    Serial.printf("[ESP-NOW] QR enviado sem ACK (seq=%lu, ch=%u): %s\n",
+                  (unsigned long)pkt.seq, canalInicial, codigo.c_str());
+  }
+  return ok;
+}
+
+bool conectarWifiComFallback(unsigned long timeoutMs)
+{
+  if (WiFi.status() == WL_CONNECTED)
+    return true;
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  unsigned long t0 = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < timeoutMs)
+  {
+    delay(250);
+  }
+  if (WiFi.status() == WL_CONNECTED)
+    return true;
+
+  if (strlen(WIFI_SSID_2) > 0)
+  {
+    Serial.println("[WiFi] Tentando rede secundaria...");
+    WiFi.disconnect(false);
+    WiFi.begin(WIFI_SSID_2, WIFI_PASS_2);
+    t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - t0 < timeoutMs)
+    {
+      delay(250);
+    }
+  }
+  return WiFi.status() == WL_CONNECTED;
 }
 
 // =====================================================================
@@ -179,6 +292,7 @@ void enviarHeartbeat()
   info["qr_pronto"] = st.ready;
   info["espnow"] = espNowOK;
   info["espnow_tx"] = espNowEnviados;
+  info["espnow_ack"] = espNowAcks;
   info["lidos"] = st.codesDecoded;
   info["decode_ms"] = st.lastDecodeMs;
   String body;
@@ -435,6 +549,7 @@ void configurarWebDiagnostico()
     doc["qr_pronto"] = st.ready;
     doc["espnow"] = espNowOK;
     doc["espnow_tx"] = espNowEnviados;
+    doc["espnow_ack"] = espNowAcks;
     doc["frames_qr"] = st.framesProcessed;
     doc["detectados"] = st.codesDetected;
     doc["lidos"] = st.codesDecoded;
@@ -473,14 +588,9 @@ void setup()
 
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  WiFi.setAutoReconnect(false);
   Serial.print("[WiFi] Conectando");
-  unsigned long t0 = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 8000)
-  {
-    delay(300);
-    Serial.print(".");
-  }
+  conectarWifiComFallback(7000);
   Serial.println();
 
   iniciarEspNow();
@@ -488,6 +598,7 @@ void setup()
 
   if (WiFi.status() == WL_CONNECTED)
   {
+    ultimoCanalCyd = (uint8_t)WiFi.channel();
     Serial.println("[WiFi] Conectado! IP S3: " + WiFi.localIP().toString());
     Serial.println("[WEB] Preview da camera em: http://" + WiFi.localIP().toString() + "/");
     enviarHeartbeat();
@@ -495,8 +606,9 @@ void setup()
   }
   else
   {
-    esp_wifi_set_channel(DEX_ESPNOW_OFFLINE_CH, WIFI_SECOND_CHAN_NONE);
-    Serial.println("[WiFi] Offline no boot — enviando QRs direto para CYD via ESP-NOW (canal 1).");
+    WiFi.disconnect(false);
+    esp_wifi_set_channel(ultimoCanalCyd, WIFI_SECOND_CHAN_NONE);
+    Serial.printf("[WiFi] Offline no boot — enviando QRs direto para CYD via ESP-NOW (canal %u).\n", ultimoCanalCyd);
   }
 
   // Task dedicada no core 0 com 24KB de stack para decodificacao QR
@@ -522,17 +634,23 @@ void loop()
   else if (agora - ultimoRetryWifi >= WIFI_RETRY_MS)
   {
     ultimoRetryWifi = agora;
-    WiFi.reconnect();
+    if (!conectarWifiComFallback(3500))
+    {
+      WiFi.disconnect(false);
+      esp_wifi_set_channel(ultimoCanalCyd, WIFI_SECOND_CHAN_NONE);
+    }
   }
 
   if (agora - ultimoLogStatus >= 3000)
   {
     ultimoLogStatus = agora;
     QrReaderStats st = qrReader.stats();
-    Serial.printf("[STATUS] WiFi=%s ESPNOW=%s(tx=%lu) CAM=%s QR=%s frames=%lu lidos=%lu decode=%lums ultimo='%s'\n",
+    Serial.printf("[STATUS] WiFi=%s ESPNOW=%s(tx=%lu/ack=%lu/ch=%u) CAM=%s QR=%s frames=%lu lidos=%lu decode=%lums ultimo='%s'\n",
                   WiFi.status() == WL_CONNECTED ? "OK" : "OFF",
                   espNowOK ? "OK" : "ERRO",
                   espNowEnviados,
+                  espNowAcks,
+                  ultimoCanalCyd,
                   cameraOK ? "OK" : "ERRO",
                   st.ready ? "OK" : "ERRO",
                   st.framesProcessed,

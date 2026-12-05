@@ -6,9 +6,11 @@
 // e tambem envia heartbeat/log ao servidor quando houver Wi-Fi.
 // =====================================================================
 
-// Rede Wi-Fi da escola (mesma rede da CYD; se cair, ESP-NOW assume no canal 1)
-#define WIFI_SSID   "SEU_WIFI_AQUI"
-#define WIFI_PASS   "SUA_SENHA_AQUI"
+// Rede Wi-Fi principal (escola) e rede secundaria opcional (ex.: hotspot do celular)
+#define WIFI_SSID     "SEU_WIFI_AQUI"
+#define WIFI_PASS     "SUA_SENHA_AQUI"
+#define WIFI_SSID_2   ""
+#define WIFI_PASS_2   ""
 
 // Endereco do servidor central (local na escola OU nuvem com https://)
 #define SERVER_URL  "http://192.168.1.100:8000"
