@@ -13,10 +13,14 @@
 #include <LittleFS.h>
 #include <ArduinoJson.h>
 #include <RTClib.h>
+#include <esp_system.h>
 
-static const char* PATH_CATALOGO = "/catalogo.json";
-static const char* PATH_FILA     = "/fila.jsonl";
-static const char* PATH_META     = "/meta.json";
+static const char* PATH_CATALOGO     = "/catalogo.json";
+static const char* PATH_CATALOGO_TMP = "/catalogo.tmp";
+static const char* PATH_FILA         = "/fila.jsonl";
+static const char* PATH_FILA_TMP     = "/fila.tmp";
+static const char* PATH_META         = "/meta.json";
+static const char* PATH_META_TMP     = "/meta.tmp";
 
 struct LocalStore {
   bool fsOK = false;
@@ -27,12 +31,30 @@ struct LocalStore {
   long tzOffsetS = -10800L;     // BRT (-03:00) padrao
   unsigned long lastEpochMillis = 0;
 
+  static void recuperarTmp(const char* dest, const char* tmp) {
+    if (!LittleFS.exists(dest) && LittleFS.exists(tmp)) {
+      LittleFS.rename(tmp, dest);
+    } else if (LittleFS.exists(dest) && LittleFS.exists(tmp)) {
+      LittleFS.remove(tmp);
+    }
+  }
+
+  static bool substituirArquivo(const char* tmp, const char* dest) {
+    // Tenta rename direto (atomico no LittleFS POSIX); fallback para cores antigos
+    if (LittleFS.rename(tmp, dest)) return true;
+    LittleFS.remove(dest);
+    return LittleFS.rename(tmp, dest);
+  }
+
   bool begin() {
     fsOK = LittleFS.begin(true);
     if (!fsOK) {
       Serial.println("[FS] Erro ao montar LittleFS!");
       return false;
     }
+    recuperarTmp(PATH_META, PATH_META_TMP);
+    recuperarTmp(PATH_CATALOGO, PATH_CATALOGO_TMP);
+    recuperarTmp(PATH_FILA, PATH_FILA_TMP);
     carregarMeta();
     if (!carregarCatalogo()) {
       semearCatalogoPadrao();
@@ -59,10 +81,10 @@ struct LocalStore {
     f.close();
   }
 
-  void salvarMeta() {
-    if (!fsOK) return;
-    fs::File f = LittleFS.open("/meta.tmp", "w");
-    if (!f) return;
+  bool salvarMeta() {
+    if (!fsOK) return false;
+    fs::File f = LittleFS.open(PATH_META_TMP, "w");
+    if (!f) return false;
     JsonDocument doc;
     doc["seq"] = seq;
     doc["epoch"] = lastEpoch;
@@ -70,11 +92,10 @@ struct LocalStore {
     size_t n = serializeJson(doc, f);
     f.close();
     if (n > 0) {
-      LittleFS.remove(PATH_META);
-      LittleFS.rename("/meta.tmp", PATH_META);
-    } else {
-      LittleFS.remove("/meta.tmp");
+      if (substituirArquivo(PATH_META_TMP, PATH_META)) return true;
     }
+    LittleFS.remove(PATH_META_TMP);
+    return false;
   }
 
   void atualizarRelogioReferencia(long epoch, long tz, RTC_DS3231& rtc, bool rtcOK) {
@@ -127,16 +148,17 @@ struct LocalStore {
   bool salvarCatalogo() {
     if (!fsOK) return false;
     // Escrita atomica via arquivo temporario para proteger contra queda de energia
-    fs::File f = LittleFS.open("/catalogo.tmp", "w");
+    fs::File f = LittleFS.open(PATH_CATALOGO_TMP, "w");
     if (!f) return false;
     size_t n = serializeJson(catalogo, f);
     f.close();
     if (n == 0) {
-      LittleFS.remove("/catalogo.tmp");
+      LittleFS.remove(PATH_CATALOGO_TMP);
       return false;
     }
-    LittleFS.remove(PATH_CATALOGO);
-    return LittleFS.rename("/catalogo.tmp", PATH_CATALOGO);
+    if (substituirArquivo(PATH_CATALOGO_TMP, PATH_CATALOGO)) return true;
+    LittleFS.remove(PATH_CATALOGO_TMP);
+    return false;
   }
 
   bool aplicarSnapshotJson(const String& jsonStr) {
@@ -167,9 +189,11 @@ struct LocalStore {
     }
     JsonObject tj = ts.add<JsonObject>();
     tj["id"] = 5; tj["nome"] = "Jumpers (unid.)"; tj["qtd"] = 1; tj["cod"] = "DEX-CX-JUMP"; tj["tot"] = 200; tj["disp"] = 200;
+    JsonObject tr = ts.add<JsonObject>();
+    tr["id"] = 6; tr["nome"] = "Resistores (unid.)"; tr["qtd"] = 1; tr["cod"] = "DEX-CX-RES"; tr["tot"] = 500; tr["disp"] = 500;
 
     JsonArray its = catalogo["itens"].to<JsonArray>();
-    const char* rot[] = { "Arduino Uno #1", "Arduino Uno #2", "ESP32 DevKit #1", "Protoboard #1", "Multimetro #1" };
+    const char* rot[] = { "Arduino Uno #1", "Arduino Uno #2", "ESP32 DevKit #1", "Protoboard 830 pts #1", "Multimetro #1" };
     const char* qrs[] = { "DEX-0001", "DEX-0002", "DEX-0003", "DEX-0004", "DEX-0005" };
     const int tids[]  = { 1, 1, 2, 3, 4 };
     for (int i = 0; i < 5; i++) {
@@ -202,7 +226,9 @@ struct LocalStore {
     String ts = formatarTimestamp(rtc, rtcOK, relOk);
 
     JsonDocument ev;
-    ev["uuid"] = String(deviceId) + "-" + String(lastEpoch) + "-" + String(seq);
+    char rndBuf[10];
+    snprintf(rndBuf, sizeof(rndBuf), "%08x", (unsigned)esp_random());
+    ev["uuid"] = String(deviceId) + "-" + String(lastEpoch) + "-" + String(seq) + "-" + String(rndBuf);
     ev["op"] = op;
     ev["data"] = ts;
     ev["relogio_confiavel"] = relOk ? 1 : 0;
@@ -211,16 +237,18 @@ struct LocalStore {
 
     fs::File f = LittleFS.open(PATH_FILA, "a");
     if (!f) return false;
-    serializeJson(ev, f);
-    f.print('\n');
+    size_t n = serializeJson(ev, f);
+    size_t nl = (n > 0) ? f.print('\n') : 0;
     f.close();
+    if (n == 0 || nl == 0) return false;
 
     pendentes++;
     salvarMeta();
     return true;
   }
 
-  // Monta um JSON {"dispositivo": "...", "eventos": [ ... ]} com ate maxEventos da fila
+  // Monta um JSON {"dispositivo": "...", "eventos": [ ... ]} com ate maxEventos validos da fila
+  // Pula linhas JSON corrompidas para evitar poison pill na sincronizacao
   int montarLoteJson(const char* deviceId, int maxEventos, String& outJson) {
     if (!fsOK || !LittleFS.exists(PATH_FILA)) return 0;
     fs::File f = LittleFS.open(PATH_FILA, "r");
@@ -228,58 +256,89 @@ struct LocalStore {
 
     outJson = String("{\"dispositivo\":\"") + deviceId + "\",\"eventos\":[";
     int n = 0;
+    int corrompidas = 0;
     while (f.available() && n < maxEventos) {
       String line = f.readStringUntil('\n');
       line.trim();
       if (line.length() <= 2) continue;
+      JsonDocument chk;
+      if (deserializeJson(chk, line) || !chk.is<JsonObject>() || chk["uuid"].isNull()) {
+        corrompidas++;
+        Serial.println("[FS] Linha corrompida ignorada em /fila.jsonl");
+        continue;
+      }
       if (n > 0) outJson += ",";
       outJson += line;
       n++;
     }
     f.close();
     outJson += "]}";
+    if (n == 0 && corrompidas > 0) {
+      LittleFS.remove(PATH_FILA);
+      pendentes = 0;
+    }
     return n;
   }
 
-  // Remove da fila todos os eventos cujos uuids foram confirmados pelo servidor
+  // Remove da fila todos os eventos cujos uuids foram confirmados (e descarta linhas corrompidas)
   void removerConfirmados(JsonArray confirmados) {
     if (!fsOK || !LittleFS.exists(PATH_FILA) || confirmados.size() == 0) return;
 
     fs::File in = LittleFS.open(PATH_FILA, "r");
-    fs::File out = LittleFS.open("/fila.tmp", "w");
+    fs::File out = LittleFS.open(PATH_FILA_TMP, "w");
     if (!in || !out) {
       if (in) in.close();
       if (out) out.close();
+      LittleFS.remove(PATH_FILA_TMP);
       return;
     }
 
     uint32_t restantes = 0;
+    bool erroEscrita = false;
     while (in.available()) {
       String line = in.readStringUntil('\n');
       line.trim();
       if (line.length() <= 2) continue;
 
+      JsonDocument chk;
+      if (deserializeJson(chk, line) || !chk.is<JsonObject>() || chk["uuid"].isNull()) {
+        continue; // remove linha corrompida durante compactacao
+      }
+
+      const char* lineUuid = chk["uuid"] | "";
       bool ok = false;
       for (JsonVariant v : confirmados) {
-        String needle = String("\"uuid\":\"") + (v.as<const char*>()) + "\"";
-        if (line.indexOf(needle) >= 0) {
+        const char* confUuid = v.as<const char*>();
+        if (confUuid && strcmp(lineUuid, confUuid) == 0) {
           ok = true;
           break;
         }
       }
       if (!ok) {
-        out.println(line);
+        if (out.println(line) == 0) {
+          erroEscrita = true;
+          break;
+        }
         restantes++;
       }
     }
     in.close();
     out.close();
 
-    LittleFS.remove(PATH_FILA);
+    if (erroEscrita) {
+      LittleFS.remove(PATH_FILA_TMP);
+      Serial.println("[FS] Erro ao compactar /fila.jsonl; fila original preservada.");
+      return;
+    }
+
     if (restantes > 0) {
-      LittleFS.rename("/fila.tmp", PATH_FILA);
+      if (!substituirArquivo(PATH_FILA_TMP, PATH_FILA)) {
+        LittleFS.remove(PATH_FILA_TMP);
+        return;
+      }
     } else {
-      LittleFS.remove("/fila.tmp");
+      LittleFS.remove(PATH_FILA);
+      LittleFS.remove(PATH_FILA_TMP);
     }
     pendentes = restantes;
   }

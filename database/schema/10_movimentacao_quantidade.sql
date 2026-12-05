@@ -16,6 +16,5 @@ CREATE TABLE movimentacao_quantidade (
     experiencia_id INTEGER REFERENCES experiencia(id),
     data TEXT NOT NULL,
     relogio_confiavel INTEGER NOT NULL DEFAULT 1 CHECK (relogio_confiavel IN (0,1)),
-    observacao TEXT,
     CHECK (quantidade > 0 OR tipo = 'ajuste_inventario')
 );

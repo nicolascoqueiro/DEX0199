@@ -1,12 +1,21 @@
 // Painel web DEX0199 (sem dependencias externas)
 
 let tiposCache = [];
+let itensCache = [];
+let usuariosCache = [];
 let abaAtual = "resumo";
 
 function esc(s) {
   return String(s == null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function setStatusServidor(online) {
+  const el = document.getElementById("status-servidor");
+  if (!el) return;
+  el.textContent = online ? "Online" : "Offline";
+  el.className = "badge " + (online ? "badge-ok" : "badge-danger");
 }
 
 let toastTimer = null;
@@ -40,6 +49,14 @@ function badgeEstado(estado) {
     resolvida: "badge-ok",
     encerrada: "badge-muted",
     cancelada: "badge-danger",
+    emprestimo: "badge-info",
+    devolucao: "badge-ok",
+    cadastro: "badge-ok",
+    remocao: "badge-muted",
+    ocorrencia: "badge-danger",
+    inventario_leitura: "badge-info",
+    inventario_faltante: "badge-warn",
+    feedback: "badge-ok",
   };
   return `<span class="badge ${map[estado] || "badge-muted"}">${esc(estado)}</span>`;
 }
@@ -74,6 +91,7 @@ function carregarAba(aba) {
 // --- Resumo ---
 async function carregarResumo() {
   const r = await api("/api/admin/resumo");
+  setStatusServidor(true);
   document.getElementById("hora-servidor").textContent = r.hora;
   document.getElementById("pill-emp").textContent = r.emprestimos_abertos;
   document.getElementById("pill-oco").textContent = r.ocorrencias_abertas;
@@ -104,7 +122,7 @@ async function carregarResumo() {
           <td><span class="badge ${d.online ? "badge-ok" : "badge-muted"}">${d.online ? "online" : "offline"}</span>${pend}</td>
           <td class="mono">${esc(d.ultimo_contato)}</td></tr>`;
       }).join("") + `</tbody></table>`
-    : `<p class="empty">Nenhuma ESP32 conectada ainda. Configure SERVER_HOST e ligue os dispositivos.</p>`;
+    : `<p class="empty">Nenhuma ESP32 conectada ainda. Configure SERVER_URL e ligue os dispositivos.</p>`;
 
   document.getElementById("resumo-aulas").innerHTML = r.aulas_abertas.length
     ? `<table><thead><tr><th>Aula</th><th>Docente</th><th>Itens</th></tr></thead><tbody>` +
@@ -164,6 +182,7 @@ async function carregarItens() {
     api("/api/admin/tipos"),
   ]);
   tiposCache = tipos;
+  itensCache = itens;
   document.getElementById("lista-itens").innerHTML = itens.length
     ? `<table><thead><tr><th>Rótulo</th><th>Tipo</th><th>Tag NFC</th><th>QR Code</th><th>Estado</th><th>Ações</th></tr></thead><tbody>` +
       itens.map((i) => `<tr>
@@ -173,11 +192,16 @@ async function carregarItens() {
         <td class="mono">${esc(i.qr_code || "-")}</td>
         <td>${badgeEstado(i.estado)}</td>
         <td class="actions">
-          <button class="btn btn-sm" onclick='abrirModalItem(${JSON.stringify(i)})'>Editar</button>
-          ${i.estado !== "removido" ? `<button class="btn btn-danger btn-sm" onclick="removerItem(${i.id})">Remover</button>` : ""}
+          <button class="btn btn-sm" onclick="abrirModalItemPorId(${i.id})">Editar</button>
+          ${i.estado !== "removido" && i.estado !== "removido_pendente" ? `<button class="btn btn-danger btn-sm" onclick="removerItem(${i.id})">Remover</button>` : ""}
         </td>
       </tr>`).join("") + `</tbody></table>`
     : `<p class="empty">Nenhum item encontrado.</p>`;
+}
+
+function abrirModalItemPorId(id) {
+  const item = itensCache.find((i) => i.id === id) || null;
+  abrirModalItem(item);
 }
 
 function abrirModalItem(item = null) {
@@ -237,9 +261,14 @@ async function carregarTipos() {
         <td class="mono">${esc(t.codigo || "-")}</td>
         <td class="mono">${t.controla_quantidade ? `${t.qntd_disponivel} / ${t.qntd_total}` : `${t.n_disponiveis} / ${t.n_itens} itens`}</td>
         <td><span class="badge ${t.ativo ? "badge-ok" : "badge-muted"}">${t.ativo ? "ativo" : "inativo"}</span></td>
-        <td><button class="btn btn-sm" onclick='abrirModalTipo(${JSON.stringify(t)})'>Editar</button></td>
+        <td><button class="btn btn-sm" onclick="abrirModalTipoPorId(${t.id})">Editar</button></td>
       </tr>`).join("") + `</tbody></table>`
     : `<p class="empty">Nenhum tipo cadastrado.</p>`;
+}
+
+function abrirModalTipoPorId(id) {
+  const tipo = tiposCache.find((t) => t.id === id) || null;
+  abrirModalTipo(tipo);
 }
 
 function abrirModalTipo(t = null) {
@@ -251,7 +280,7 @@ function abrirModalTipo(t = null) {
       <div id="campos-qtd" class="${qtd ? "" : "hidden"}">
         <div class="field"><label>Código da caixa (QR ou NFC)</label><input type="text" id="f-t-cod" value="${esc(t ? t.codigo : "")}" placeholder="Ex: DEX-CX-LED"></div>
         <div class="field"><label>Quantidade Total</label><input type="number" id="f-t-tot" min="0" value="${t ? t.qntd_total : 0}"></div>
-        <div class="field"><label>Quantidade Disponível</label><input type="number" id="f-t-disp" min="0" value="${t ? t.qntd_disponivel : 0}"></div>
+        <div class="field"><label>Quantidade Disponível</label><input type="number" id="f-t-disp" min="0" value="${t ? t.qntd_disponivel : ""}" placeholder="Igual ao total se vazio"></div>
       </div>
       <div class="field"><label class="checkbox-inline"><input type="checkbox" id="f-t-ativo" ${!t || t.ativo ? "checked" : ""}> Ativo</label></div>
       <button class="btn btn-primary" type="submit">Salvar</button>
@@ -336,6 +365,7 @@ async function resolverOco(id, acao) {
 // --- Usuarios ---
 async function carregarUsuarios() {
   const { usuarios } = await api("/api/admin/usuarios");
+  usuariosCache = usuarios;
   document.getElementById("lista-usuarios").innerHTML = usuarios.length
     ? `<table><thead><tr><th>Nome</th><th>Perfil</th><th>Tag NFC</th><th>Status</th><th></th></tr></thead><tbody>` +
       usuarios.map((u) => `<tr>
@@ -343,9 +373,13 @@ async function carregarUsuarios() {
         <td>${esc(u.tipo)}</td>
         <td class="mono">${esc(u.tag_nfc)}</td>
         <td><span class="badge ${u.ativo ? "badge-ok" : "badge-muted"}">${u.ativo ? "ativo" : "inativo"}</span></td>
-        <td><button class="btn btn-sm" onclick='abrirModalUsuario(${JSON.stringify(u)})'>Editar</button></td>
+        <td><button class="btn btn-sm" onclick="abrirModalUsuarioPorId(${u.id})">Editar</button></td>
       </tr>`).join("") + `</tbody></table>`
     : `<p class="empty">Nenhum usuário cadastrado.</p>`;
+}
+function abrirModalUsuarioPorId(id) {
+  const u = usuariosCache.find((x) => x.id === id) || null;
+  abrirModalUsuario(u);
 }
 function abrirModalUsuario(u = null) {
   abrirModal(u ? "Editar Usuário" : "Novo Usuário", `
@@ -397,12 +431,14 @@ async function carregarConferencias() {
     : `<p class="empty">Nenhuma conferência realizada. Inicie uma no menu CONFERIR do terminal Kiosk.</p>`;
 }
 async function verFaltantes(id) {
-  const { faltantes } = await api(`/api/admin/conferencias/${id}/faltantes`);
-  document.getElementById("faltantes-titulo").textContent = "#" + id;
-  document.getElementById("box-faltantes").classList.remove("hidden");
-  document.getElementById("lista-faltantes").innerHTML = `<table><thead><tr><th>Item</th><th>Tipo</th><th>Estado atual</th><th>NFC / QR</th></tr></thead><tbody>` +
-    faltantes.map((f) => `<tr><td>${esc(f.rotulo)}</td><td>${esc(f.tipo_nome)}</td><td>${badgeEstado(f.estado)}</td>
-      <td class="mono">${esc(f.tag_nfc || f.qr_code || "-")}</td></tr>`).join("") + `</tbody></table>`;
+  try {
+    const { faltantes } = await api(`/api/admin/conferencias/${id}/faltantes`);
+    document.getElementById("faltantes-titulo").textContent = "#" + id;
+    document.getElementById("box-faltantes").classList.remove("hidden");
+    document.getElementById("lista-faltantes").innerHTML = `<table><thead><tr><th>Item</th><th>Tipo</th><th>Estado atual</th><th>NFC / QR</th></tr></thead><tbody>` +
+      faltantes.map((f) => `<tr><td>${esc(f.rotulo)}</td><td>${esc(f.tipo_nome)}</td><td>${badgeEstado(f.estado)}</td>
+        <td class="mono">${esc(f.tag_nfc || f.qr_code || "-")}</td></tr>`).join("") + `</tbody></table>`;
+  } catch (e) { toast(e.message, true); }
 }
 
 // --- Historico ---
@@ -451,9 +487,10 @@ async function carregarConfig() {
   document.getElementById("cfg-ttl-sessao").value = r.config.ttl_sessao_minutos || 5;
   document.getElementById("cfg-ttl-aut").value = r.config.ttl_autorizacao_horas || 2;
   document.getElementById("cfg-prazo-casa").value = r.config.prazo_casa_dias || 7;
-  const ips = (r.ips && r.ips.length ? r.ips : ["<IP-DESTE-PC>"]).map((ip) => `#define SERVER_HOST "${ip}"`).join("\n");
+  const urls = (r.ips && r.ips.length ? r.ips : ["<IP-DESTE-PC>"])
+    .map((ip) => `#define SERVER_URL "http://${ip}:${r.porta}"`).join("\n");
   document.getElementById("info-conexao").textContent =
-    `${ips}\n#define SERVER_PORT ${r.porta}\n#define API_KEY     "${r.api_key}"`;
+    `${urls}\n#define API_KEY    "${r.api_key}"`;
 }
 async function salvarConfig(ev) {
   ev.preventDefault();
@@ -490,7 +527,7 @@ function fecharModal() {
 }
 
 // Inicio + atualizacao automatica do resumo a cada 5s
-carregarResumo().catch((e) => toast(e.message, true));
+carregarResumo().catch((e) => { setStatusServidor(false); toast(e.message, true); });
 setInterval(() => {
-  if (abaAtual === "resumo") carregarResumo().catch(() => {});
+  if (abaAtual === "resumo") carregarResumo().catch(() => setStatusServidor(false));
 }, 5000);

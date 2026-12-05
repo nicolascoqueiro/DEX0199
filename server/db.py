@@ -16,6 +16,7 @@ DIR_SCHEMA = os.path.join(RAIZ_REPO, "database", "schema")
 SEED_DEMO = os.path.join(RAIZ_REPO, "database", "seeds", "demo.sql")
 
 FORMATO_DATA = "%Y-%m-%d %H:%M:%S"
+SCHEMA_VERSAO = 3
 
 
 def agora():
@@ -66,6 +67,17 @@ class Banco:
                 if os.path.exists(self.caminho + sufixo):
                     os.remove(self.caminho + sufixo)
         if self.existe():
+            c = self.conectar()
+            try:
+                r = c.execute("SELECT valor FROM config WHERE chave = 'schema_version'").fetchone()
+                v = int(r["valor"]) if r else 0
+            except Exception:
+                v = 0
+            finally:
+                c.close()
+            if v < SCHEMA_VERSAO:
+                print("AVISO: banco SQLite em schema_version=%s (esperado %d). "
+                      "Se houver erros, execute com --reset (faca backup antes)." % (v, SCHEMA_VERSAO))
             return False
 
         arquivos = sorted(glob.glob(os.path.join(DIR_SCHEMA, "*.sql")))
@@ -102,7 +114,19 @@ class Banco:
 
 @contextmanager
 def transacao(conn):
-    """Transacao explicita com bloqueio de escrita imediato."""
+    """Transacao explicita (suporta aninhamento via SAVEPOINT)."""
+    if conn.in_transaction:
+        sp = "sp_%d" % (abs(id(conn)) % 100000)
+        conn.execute("SAVEPOINT " + sp)
+        try:
+            yield conn
+        except BaseException:
+            conn.execute("ROLLBACK TO " + sp)
+            conn.execute("RELEASE " + sp)
+            raise
+        else:
+            conn.execute("RELEASE " + sp)
+        return
     conn.execute("BEGIN IMMEDIATE")
     try:
         yield conn

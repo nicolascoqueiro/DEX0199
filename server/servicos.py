@@ -5,11 +5,10 @@ levantam ErroNegocio com mensagem amigavel quando algo nao e permitido.
 Varias regras tambem sao garantidas pelos triggers do banco.
 """
 
-import hashlib
 import json
 import re
-import secrets
 import sqlite3
+import time
 import unicodedata
 import uuid
 from datetime import datetime, timedelta
@@ -17,7 +16,6 @@ from datetime import datetime, timedelta
 from db import FORMATO_DATA, agora, transacao
 
 PERFIL = {"docente": "PROFESSOR", "monitor": "MONITOR", "admin": "ADMIN"}
-ESTADOS_ITEM = ("disponivel", "emprestado", "manutencao", "perdido", "removido", "removido_pendente")
 TIPOS_OCORRENCIA = ("danificado", "perdido", "encontrado", "furto", "outro")
 MODALIDADES = ("bancada", "casa")
 TAG_PAINEL = "PAINEL-WEB"
@@ -34,10 +32,9 @@ class ErroNegocio(Exception):
 class Ctx:
     """Contexto da requisicao: usuario autenticado e dispositivo de origem."""
 
-    def __init__(self, usuario=None, dispositivo=None, sessao_id=None, data_evento=None, relogio_confiavel=1):
+    def __init__(self, usuario=None, dispositivo=None, data_evento=None, relogio_confiavel=1):
         self.usuario = usuario
         self.dispositivo = dispositivo
-        self.sessao_id = sessao_id
         self.data_evento = data_evento
         self.relogio_confiavel = 1 if relogio_confiavel else 0
 
@@ -82,10 +79,6 @@ def normalizar_uid(codigo):
         b = bruto.upper()
         return ":".join(b[i:i + 2] for i in range(0, len(b), 2))
     return c
-
-
-def linha(row):
-    return dict(row) if row is not None else None
 
 
 def linhas(rows):
@@ -178,92 +171,9 @@ def _emprestimo_do_item(conn, item_id):
         (item_id,)).fetchone()
 
 
-def _descrever_fisico(conn, item):
-    d = {"tipo_codigo": "fisico", "id": item["id"], "rotulo": item["rotulo"],
-         "tipo_nome": item["tipo_nome"], "estado": item["estado"],
-         "tag_nfc": item["tag_nfc"], "qr_code": item["qr_code"]}
-    emp = _emprestimo_do_item(conn, item["id"])
-    if emp:
-        d["emprestimo"] = {"responsavel": emp["usuario_nome"], "modalidade": emp["modalidade"],
-                           "desde": emp["data_emprestimo"], "prazo": emp["prazo_devolucao"]}
-    return d
-
-
 def _descrever_tipo(t):
     return {"tipo_codigo": "tipo", "id": t["id"], "nome": t["nome"], "codigo": t["codigo"],
             "qntd_total": t["qntd_total"], "qntd_disponivel": t["qntd_disponivel"]}
-
-
-def consultar(conn, codigo):
-    tipo, row = resolver_codigo(conn, codigo)
-    if tipo == "fisico":
-        d = _descrever_fisico(conn, row)
-        msg = "%s: %s" % (row["rotulo"], row["estado"].upper())
-        if d.get("emprestimo"):
-            msg += " (%s, %s)" % (d["emprestimo"]["responsavel"], d["emprestimo"]["modalidade"])
-        return {"ok": True, "encontrado": True, "item": d, "msg": msg}
-    if tipo == "tipo":
-        return {"ok": True, "encontrado": True, "item": _descrever_tipo(row),
-                "msg": "%s: %d/%d disponiveis" % (row["nome"], row["qntd_disponivel"], row["qntd_total"])}
-    if tipo == "usuario":
-        return {"ok": True, "encontrado": True, "item": {"tipo_codigo": "usuario", "nome": row["nome"]},
-                "msg": "Cracha de %s" % row["nome"]}
-    return {"ok": True, "encontrado": False, "codigo": codigo.strip(), "msg": "Codigo nao cadastrado"}
-
-
-# ---------------------------------------------------------------------------
-# Sessao / login
-# ---------------------------------------------------------------------------
-
-def _hash_token(token):
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
-
-
-def login(conn, tag, dispositivo=None):
-    uid = normalizar_uid(tag)
-    if not uid:
-        raise ErroNegocio("Tag vazia", 400)
-    negado = False
-    with transacao(conn):
-        u = conn.execute("SELECT * FROM usuario WHERE tag_nfc = ?", (uid,)).fetchone()
-        conn.execute(
-            "INSERT INTO leitura (data, dispositivo_id, codigo, origem, consumida, consumida_em) VALUES (?,?,?,?,1,?)",
-            (agora(), dispositivo, uid, "nfc", agora()))
-        if u is None or not u["ativo"] or u["tag_nfc"] == TAG_PAINEL:
-            auditar(conn, u["id"] if u else None, "login_negado", {"tag": uid, "dispositivo": dispositivo})
-            negado = True
-        else:
-            ttl = cfg_int(conn, "ttl_sessao_minutos", 5)
-            token = secrets.token_hex(16)
-            conn.execute(
-                "INSERT INTO sessao (token_hash, usuario_id, dispositivo_id, criada_em, expira_em) VALUES (?,?,?,?,?)",
-                (_hash_token(token), u["id"], dispositivo, agora(), _fmt(datetime.now() + timedelta(minutes=ttl))))
-            auditar(conn, u["id"], "login", {"dispositivo": dispositivo})
-    if negado:
-        raise ErroNegocio("Cracha nao autorizado", 403, tag=uid)
-    return {"ok": True, "msg": "Bem-vindo, %s" % u["nome"], "token": token, "ttl_s": ttl * 60,
-            "usuario": {"id": u["id"], "nome": u["nome"], "tipo": u["tipo"]},
-            "perfil": PERFIL[u["tipo"]], "aula": resumo_aula(conn, u)}
-
-
-def autenticar(conn, token, dispositivo=None):
-    if not token:
-        raise ErroNegocio("Sessao ausente. Aproxime o cracha.", 401)
-    r = conn.execute(
-        """SELECT s.id AS sessao_id, s.expira_em, s.revogada, u.*
-           FROM sessao s JOIN usuario u ON u.id = s.usuario_id
-           WHERE s.token_hash = ?""", (_hash_token(token),)).fetchone()
-    if r is None or r["revogada"] or r["expira_em"] < agora() or not r["ativo"]:
-        raise ErroNegocio("Sessao expirada. Aproxime o cracha novamente.", 401)
-    ttl = cfg_int(conn, "ttl_sessao_minutos", 5)
-    conn.execute("UPDATE sessao SET expira_em = ? WHERE id = ?",
-                 (_fmt(datetime.now() + timedelta(minutes=ttl)), r["sessao_id"]))
-    return Ctx(usuario=r, dispositivo=dispositivo, sessao_id=r["sessao_id"])
-
-
-def logout(conn, ctx):
-    conn.execute("UPDATE sessao SET revogada = 1 WHERE id = ?", (ctx.sessao_id,))
-    return {"ok": True, "msg": "Sessao encerrada"}
 
 
 # ---------------------------------------------------------------------------
@@ -284,20 +194,21 @@ def aula_aberta_recente(conn):
     return conn.execute("SELECT * FROM experiencia WHERE status = 'aberta' ORDER BY id DESC LIMIT 1").fetchone()
 
 
-def autorizacao_ativa(conn, monitor_id):
+def autorizacao_ativa(conn, monitor_id, ref_data=None):
+    ref = ref_data or agora()
     return conn.execute(
         """SELECT a.*, u.nome AS autorizador_nome FROM autorizacao_sessao a
            JOIN usuario u ON u.id = a.autorizador_id
-           WHERE a.monitor_id = ? AND a.revogada = 0 AND a.sem_autorizacao = 0
+           WHERE a.monitor_id = ? AND a.revogada = 0
              AND (a.expira_em IS NULL OR a.expira_em > ?)
-           ORDER BY a.id DESC LIMIT 1""", (monitor_id, agora())).fetchone()
+           ORDER BY a.id DESC LIMIT 1""", (monitor_id, ref)).fetchone()
 
 
-def contexto_aula(conn, u):
+def contexto_aula(conn, u, ref_data=None):
     """(experiencia aberta aplicavel, autorizador_id, autorizacao) do usuario."""
     if _gerencia_aula(u):
         return aula_aberta_do_docente(conn, u["id"]), u["id"], None
-    aut = autorizacao_ativa(conn, u["id"])
+    aut = autorizacao_ativa(conn, u["id"], ref_data=ref_data)
     exp = None
     if aut is not None and aut["experiencia_id"]:
         exp = conn.execute("SELECT * FROM experiencia WHERE id = ? AND status = 'aberta'",
@@ -307,48 +218,25 @@ def contexto_aula(conn, u):
     return exp, (aut["autorizador_id"] if aut is not None else None), aut
 
 
-def resumo_aula(conn, u):
-    exp, _, aut = contexto_aula(conn, u)
-    d = {"aberta": exp is not None, "pode_gerenciar": _gerencia_aula(u)}
-    if exp is not None:
-        d.update({"id": exp["id"], "nome": exp["nome"], "inicio": exp["data_inicio"],
-                  "itens_abertos": exp["qntd_itens_abertos"],
-                  "minha": exp["docente_gerador_id"] == u["id"]})
-    if u["tipo"] == "monitor":
-        d["autorizado"] = aut is not None
-        d["autorizador"] = aut["autorizador_nome"] if aut is not None else None
-        d["autorizacao_expira"] = aut["expira_em"] if aut is not None else None
-    else:
-        d["autorizado"] = True
-    return d
-
-
-def obter_aula(conn, ctx):
-    r = resumo_aula(conn, ctx.usuario)
-    msg = ("Aula aberta: %s" % r["nome"]) if r["aberta"] else "Nenhuma aula aberta"
-    return {"ok": True, "msg": msg, "aula": r}
-
-
 def iniciar_aula(conn, ctx):
     u = ctx.usuario
     if not _gerencia_aula(u):
         raise ErroNegocio("Apenas professores podem iniciar aulas", 403)
+    data_ev = (ctx.data_evento if ctx and ctx.data_evento else None) or agora()
     with transacao(conn):
         exp = aula_aberta_do_docente(conn, u["id"])
         if exp is None:
-            agora_dt = datetime.now()
-            nome = "%s - %s" % (u["nome"], agora_dt.strftime("%d/%m/%Y %Hh%M"))
+            nome = "%s - %s" % (u["nome"], _dt(data_ev).strftime("%d/%m/%Y %Hh%M"))
             cur = conn.execute(
                 """INSERT INTO experiencia (uuid, nome, docente_gerador_id, data_inicio, status, criado_em)
-                   VALUES (?,?,?,?, 'aberta', ?)""", (novo_uuid(), nome, u["id"], agora(), agora()))
-            conn.execute("INSERT INTO experiencia_docente (experiencia_id, usuario_id, papel) VALUES (?,?, 'responsavel')",
-                         (cur.lastrowid, u["id"]))
-            auditar(conn, u["id"], "aula_iniciada", {"experiencia_id": cur.lastrowid})
+                   VALUES (?,?,?,?, 'aberta', ?)""", (novo_uuid(), nome, u["id"], data_ev, data_ev))
+            exp_id = cur.lastrowid
+            auditar(conn, u["id"], "aula_iniciada", {"experiencia_id": exp_id})
             msg = "Aula iniciada"
         else:
+            exp_id = exp["id"]
             msg = "Voce ja tem uma aula aberta"
-    r = resumo_aula(conn, u)
-    return {"ok": True, "msg": msg, "aula": r}
+    return {"ok": True, "msg": msg, "experiencia_id": exp_id}
 
 
 def autorizar_monitor(conn, ctx, tag_monitor):
@@ -356,6 +244,7 @@ def autorizar_monitor(conn, ctx, tag_monitor):
     if not _gerencia_aula(u):
         raise ErroNegocio("Apenas professores podem autorizar monitores", 403)
     uid = normalizar_uid(tag_monitor)
+    data_ev = (ctx.data_evento if ctx and ctx.data_evento else None) or agora()
     with transacao(conn):
         m = conn.execute("SELECT * FROM usuario WHERE tag_nfc = ? AND ativo = 1", (uid,)).fetchone()
         if m is None:
@@ -365,11 +254,11 @@ def autorizar_monitor(conn, ctx, tag_monitor):
         horas = cfg_int(conn, "ttl_autorizacao_horas", 2)
         exp = aula_aberta_do_docente(conn, u["id"])
         conn.execute("UPDATE autorizacao_sessao SET revogada = 1 WHERE monitor_id = ? AND revogada = 0", (m["id"],))
-        expira = _fmt(datetime.now() + timedelta(hours=horas))
+        expira = _fmt(_dt(data_ev) + timedelta(hours=horas))
         conn.execute(
             """INSERT INTO autorizacao_sessao (uuid, monitor_id, autorizador_id, experiencia_id, criada_em, expira_em)
                VALUES (?,?,?,?,?,?)""",
-            (novo_uuid(), m["id"], u["id"], exp["id"] if exp is not None else None, agora(), expira))
+            (novo_uuid(), m["id"], u["id"], exp["id"] if exp is not None else None, data_ev, expira))
         auditar(conn, u["id"], "monitor_autorizado", {"monitor_id": m["id"], "expira_em": expira})
     return {"ok": True, "msg": "%s autorizado por %dh" % (m["nome"], horas),
             "monitor": m["nome"], "expira_em": expira}
@@ -400,31 +289,36 @@ def encerrar_aula(conn, ctx, decisao=None, feedback_valor=None, comentario=None)
     if opcao is None:
         raise ErroNegocio("Opcao de feedback invalida", 400)
 
+    data_ev = (ctx.data_evento if ctx and ctx.data_evento else None) or agora()
+    rel_ok = ctx.relogio_confiavel if ctx else 1
     perdidos = 0
     with transacao(conn):
         if decisao == "com_pendencia":
             for p in pend:
                 emp = _emprestimo_do_item(conn, p["item_fisico_id"])
+                if emp is None:
+                    continue
                 _inserir_registro(conn, ctx, "devolucao", item_fisico_id=p["item_fisico_id"],
                                   modalidade=emp["modalidade"], experiencia_id=exp["id"],
                                   leitor="manual", observacao="Encerrado na aula como perdido")
                 conn.execute("DELETE FROM emprestimo_aberto WHERE item_fisico_id = ?", (p["item_fisico_id"],))
                 cur = conn.execute(
                     """INSERT INTO ocorrencia (uuid, item_fisico_id, quantidade, experiencia_id, tipo, descricao,
-                           registrado_por, data) VALUES (?,?,1,?, 'perdido', ?, ?, ?)""",
-                    (novo_uuid(), p["item_fisico_id"], exp["id"], "Nao devolvido ao final da aula", u["id"], agora()))
+                           registrado_por, data, relogio_confiavel) VALUES (?,?,1,?, 'perdido', ?, ?, ?, ?)""",
+                    (novo_uuid(), p["item_fisico_id"], exp["id"], "Nao devolvido ao final da aula",
+                     u["id"], data_ev, rel_ok))
                 _inserir_registro(conn, ctx, "ocorrencia", item_fisico_id=p["item_fisico_id"],
                                   experiencia_id=exp["id"], ocorrencia_id=cur.lastrowid, leitor="manual")
                 perdidos += 1
         cur = conn.execute(
             """INSERT INTO feedback (uuid, pesquisa_id, usuario_id, experiencia_id, opcao_id, comentario, data)
                VALUES (?,?,?,?,?,?,?)""",
-            (novo_uuid(), pesquisa["id"], u["id"], exp["id"], opcao["id"], comentario, agora()))
+            (novo_uuid(), pesquisa["id"], u["id"], exp["id"], opcao["id"], comentario, data_ev))
         _inserir_registro(conn, ctx, "feedback", experiencia_id=exp["id"], feedback_id=cur.lastrowid,
                           observacao="Humor: %s" % opcao["rotulo"])
         conn.execute(
             "UPDATE experiencia SET status = 'encerrada', data_fim = ?, decisao_encerramento = ? WHERE id = ?",
-            (agora(), decisao, exp["id"]))
+            (data_ev, decisao, exp["id"]))
         conn.execute("UPDATE autorizacao_sessao SET revogada = 1 WHERE experiencia_id = ? AND revogada = 0",
                      (exp["id"],))
         auditar(conn, u["id"], "aula_encerrada", {"experiencia_id": exp["id"], "decisao": decisao})
@@ -439,37 +333,6 @@ def encerrar_aula(conn, ctx, decisao=None, feedback_valor=None, comentario=None)
 # ---------------------------------------------------------------------------
 # Inventario / cadastro
 # ---------------------------------------------------------------------------
-
-def listar_itens_kiosk(conn, pagina=0, tam=5):
-    tam = max(1, min(int(tam), 20))
-    pagina = max(0, int(pagina))
-    base = """
-        SELECT 'fisico' AS k, f.rotulo AS nome, f.estado AS estado,
-               COALESCE(u.nome, '') AS detalhe, t.nome AS ordem1, f.rotulo AS ordem2
-        FROM item_fisico f JOIN item_tipo t ON t.id = f.item_tipo_id
-        LEFT JOIN emprestimo_aberto e ON e.item_fisico_id = f.id
-        LEFT JOIN usuario u ON u.id = e.usuario_id
-        WHERE f.estado <> 'removido'
-        UNION ALL
-        SELECT 'tipo', t.nome, 'quantidade', t.qntd_disponivel || '/' || t.qntd_total, t.nome, ''
-        FROM item_tipo t WHERE t.controla_quantidade = 1 AND t.ativo = 1"""
-    total = conn.execute("SELECT COUNT(*) FROM (%s)" % base).fetchone()[0]
-    rows = conn.execute("SELECT k, nome, estado, detalhe FROM (%s) ORDER BY ordem1, ordem2 LIMIT ? OFFSET ?" % base,
-                        (tam, pagina * tam)).fetchall()
-    return {"ok": True, "total": total, "pagina": pagina, "paginas": max(1, (total + tam - 1) // tam),
-            "itens": linhas(rows)}
-
-
-def listar_tipos_kiosk(conn, pagina=0, tam=4):
-    tam = max(1, min(int(tam), 20))
-    pagina = max(0, int(pagina))
-    total = conn.execute("SELECT COUNT(*) FROM item_tipo WHERE ativo = 1 AND controla_quantidade = 0").fetchone()[0]
-    rows = conn.execute(
-        "SELECT id, nome FROM item_tipo WHERE ativo = 1 AND controla_quantidade = 0 ORDER BY nome LIMIT ? OFFSET ?",
-        (tam, pagina * tam)).fetchall()
-    return {"ok": True, "total": total, "pagina": pagina, "paginas": max(1, (total + tam - 1) // tam),
-            "tipos": linhas(rows)}
-
 
 def _proximo_rotulo(conn, tipo):
     n = conn.execute("SELECT COUNT(*) FROM item_fisico WHERE item_tipo_id = ?", (tipo["id"],)).fetchone()[0] + 1
@@ -519,10 +382,10 @@ def cadastrar_item(conn, ctx, codigo=None, origem="manual", tipo_id=None, rotulo
 # Emprestimo / devolucao
 # ---------------------------------------------------------------------------
 
-def _regras_emprestimo(conn, u, modalidade, exige_aula_bancada=True):
+def _regras_emprestimo(conn, u, modalidade, exige_aula_bancada=True, ref_data=None):
     if modalidade not in MODALIDADES:
         raise ErroNegocio("Modalidade invalida (bancada ou casa)", 400)
-    exp, autorizador_id, aut = contexto_aula(conn, u)
+    exp, autorizador_id, aut = contexto_aula(conn, u, ref_data=ref_data)
     if modalidade == "bancada" and exp is None and exige_aula_bancada:
         if _gerencia_aula(u):
             raise ErroNegocio("Inicie uma aula (menu AULA) para emprestar na bancada", 409)
@@ -537,6 +400,8 @@ def movimentar(conn, ctx, codigo, origem="manual", modalidade="bancada", operaca
     origem = _origem_valida(origem)
     operacao = (operacao or "auto").lower()
     modalidade = (modalidade or "bancada").lower()
+    data_ev = (ctx.data_evento if ctx and ctx.data_evento else None) or agora()
+    rel_ok = ctx.relogio_confiavel if ctx else 1
     k, row = resolver_codigo(conn, codigo)
     if k is None:
         raise ErroNegocio("Item nao cadastrado", 404, codigo=(codigo or "").strip())
@@ -546,7 +411,7 @@ def movimentar(conn, ctx, codigo, origem="manual", modalidade="bancada", operaca
         return _movimentar_quantidade(conn, ctx, row, origem, modalidade, operacao, quantidade)
 
     item = row
-    if item["estado"] == "emprestado":
+    if item["estado"] in ("emprestado", "removido_pendente"):
         if operacao == "emprestar":
             emp = _emprestimo_do_item(conn, item["id"])
             raise ErroNegocio("Ja emprestado para %s" % (emp["usuario_nome"] if emp else "?"), 409)
@@ -561,24 +426,27 @@ def movimentar(conn, ctx, codigo, origem="manual", modalidade="bancada", operaca
 
     if item["estado"] != "disponivel":
         nomes = {"manutencao": "em manutencao", "perdido": "marcado como perdido",
-                 "removido": "removido do inventario", "removido_pendente": "removido do inventario"}
+                 "removido": "removido do inventario"}
         raise ErroNegocio("%s esta %s" % (item["rotulo"], nomes.get(item["estado"], item["estado"])), 409)
     if operacao == "devolver":
         raise ErroNegocio("%s nao esta emprestado" % item["rotulo"], 409)
 
-    exp, autorizador_id = _regras_emprestimo(conn, u, modalidade)
+    exp, autorizador_id = _regras_emprestimo(conn, u, modalidade, ref_data=data_ev)
+    # Emprestimos CASA nao ficam vinculados a pendencias de encerramento de aula (alinha com CYD)
+    exp_id = exp["id"] if (exp is not None and modalidade == "bancada") else None
     prazo = None
     if modalidade == "casa":
-        prazo = _fmt(datetime.now() + timedelta(days=cfg_int(conn, "prazo_casa_dias", 7)))
+        prazo = _fmt(_dt(data_ev) + timedelta(days=cfg_int(conn, "prazo_casa_dias", 7)))
     with transacao(conn):
         reg_id = _inserir_registro(conn, ctx, "emprestimo", item_fisico_id=item["id"], modalidade=modalidade,
                                    autorizador_id=autorizador_id,
-                                   experiencia_id=exp["id"] if exp is not None else None, leitor=origem)
+                                   experiencia_id=exp_id, leitor=origem)
         conn.execute(
             """INSERT INTO emprestimo_aberto (item_fisico_id, usuario_id, autorizador_id, experiencia_id, modalidade,
-                   registro_emprestimo_id, data_emprestimo, prazo_devolucao) VALUES (?,?,?,?,?,?,?,?)""",
-            (item["id"], u["id"], autorizador_id, exp["id"] if exp is not None else None, modalidade,
-             reg_id, agora(), prazo))
+                   registro_emprestimo_id, data_emprestimo, prazo_devolucao, relogio_confiavel)
+               VALUES (?,?,?,?,?,?,?,?,?)""",
+            (item["id"], u["id"], autorizador_id, exp_id, modalidade,
+             reg_id, data_ev, prazo, rel_ok))
     msg = "EMPRESTADO (%s): %s" % (modalidade.upper(), item["rotulo"])
     alerta = u["tipo"] == "monitor" and autorizador_id is None
     if alerta:
@@ -591,6 +459,8 @@ def _movimentar_quantidade(conn, ctx, tipo, origem, modalidade, operacao, quanti
     if operacao not in ("emprestar", "devolver"):
         return {"ok": True, "acao": "precisa_quantidade", "msg": "%s: %d/%d disponiveis" % (
             tipo["nome"], tipo["qntd_disponivel"], tipo["qntd_total"]), "tipo": _descrever_tipo(tipo)}
+    if modalidade not in MODALIDADES:
+        raise ErroNegocio("Modalidade invalida (bancada ou casa)", 400)
     try:
         qtd = int(quantidade)
     except (TypeError, ValueError):
@@ -598,23 +468,26 @@ def _movimentar_quantidade(conn, ctx, tipo, origem, modalidade, operacao, quanti
     if qtd <= 0:
         raise ErroNegocio("Quantidade deve ser maior que zero", 400)
     u = ctx.usuario
+    data_ev = (ctx.data_evento if ctx and ctx.data_evento else None) or agora()
+    rel_ok = ctx.relogio_confiavel if ctx else 1
     if operacao == "emprestar":
-        exp, autorizador_id = _regras_emprestimo(conn, u, modalidade, exige_aula_bancada=False)
+        exp, autorizador_id = _regras_emprestimo(conn, u, modalidade, exige_aula_bancada=False, ref_data=data_ev)
         if tipo["qntd_disponivel"] < qtd:
             raise ErroNegocio("So ha %d disponiveis" % tipo["qntd_disponivel"], 409)
     else:
-        exp, autorizador_id, _ = contexto_aula(conn, u)
+        exp, autorizador_id, _ = contexto_aula(conn, u, ref_data=data_ev)
         if tipo["qntd_disponivel"] + qtd > tipo["qntd_total"]:
             raise ErroNegocio("Devolucao excede o total (%d)" % tipo["qntd_total"], 409)
+    exp_id = exp["id"] if (exp is not None and modalidade == "bancada") else None
     tipo_mov = "emprestimo" if operacao == "emprestar" else "devolucao"
     with transacao(conn):
         conn.execute(
             """INSERT INTO movimentacao_quantidade (uuid, item_tipo_id, tipo, quantidade, modalidade, usuario_id,
-                   autorizador_id, experiencia_id, data) VALUES (?,?,?,?,?,?,?,?,?)""",
+                   autorizador_id, experiencia_id, data, relogio_confiavel) VALUES (?,?,?,?,?,?,?,?,?,?)""",
             (novo_uuid(), tipo["id"], tipo_mov, qtd, modalidade, u["id"], autorizador_id,
-             exp["id"] if exp is not None else None, agora()))
+             exp_id, data_ev, rel_ok))
         _inserir_registro(conn, ctx, tipo_mov, item_tipo_id=tipo["id"], quantidade=qtd, modalidade=modalidade,
-                          autorizador_id=autorizador_id, experiencia_id=exp["id"] if exp is not None else None,
+                          autorizador_id=autorizador_id, experiencia_id=exp_id,
                           leitor=origem)
     novo = conn.execute("SELECT * FROM item_tipo WHERE id = ?", (tipo["id"],)).fetchone()
     acao = "emprestado" if operacao == "emprestar" else "devolvido"
@@ -788,7 +661,7 @@ def encerrar_conferencia(conn, ctx):
 JANELA_LEITURA_S = 15
 
 
-def registrar_leitura(conn, dispositivo, codigo, origem="qr"):
+def registrar_leitura(conn, dispositivo, codigo, origem="qr", apenas_log=False):
     codigo = (codigo or "").strip()
     if not codigo:
         raise ErroNegocio("Codigo vazio", 400)
@@ -797,12 +670,18 @@ def registrar_leitura(conn, dispositivo, codigo, origem="qr"):
     origem = _origem_valida(origem)
     limite = _fmt(datetime.now() - timedelta(seconds=2))
     dup = conn.execute(
-        "SELECT id FROM leitura WHERE codigo = ? AND consumida = 0 AND data >= ? AND COALESCE(dispositivo_id,'') = ?",
+        "SELECT id FROM leitura WHERE codigo = ? AND data >= ? AND COALESCE(dispositivo_id,'') = ?",
         (codigo, limite, dispositivo or "")).fetchone()
     if dup:
         return {"ok": True, "duplicada": True, "id": dup["id"]}
-    cur = conn.execute("INSERT INTO leitura (data, dispositivo_id, codigo, origem) VALUES (?,?,?,?)",
-                       (agora(), dispositivo, codigo, origem))
+    ts = agora()
+    if apenas_log:
+        cur = conn.execute(
+            "INSERT INTO leitura (data, dispositivo_id, codigo, origem, consumida, consumida_em) VALUES (?,?,?,?,1,?)",
+            (ts, dispositivo, codigo, origem, ts))
+    else:
+        cur = conn.execute("INSERT INTO leitura (data, dispositivo_id, codigo, origem) VALUES (?,?,?,?)",
+                           (ts, dispositivo, codigo, origem))
     return {"ok": True, "id": cur.lastrowid}
 
 
@@ -846,7 +725,7 @@ def ctx_painel(conn):
 def resumo_painel(conn, caminho_db=None):
     estados = {r["estado"]: r["n"] for r in conn.execute(
         "SELECT estado, COUNT(*) AS n FROM item_fisico GROUP BY estado")}
-    limite_online = _fmt(datetime.now() - timedelta(seconds=30))
+    limite_online = _fmt(datetime.now() - timedelta(seconds=60))
     disp = linhas(conn.execute(
         "SELECT *, CASE WHEN ultimo_contato >= ? THEN 1 ELSE 0 END AS online FROM dispositivo ORDER BY id",
         (limite_online,)))
@@ -908,8 +787,6 @@ def salvar_usuario(conn, dados, usuario_id=None):
                 raise ErroNegocio("Usuario nao encontrado", 404)
             conn.execute("UPDATE usuario SET nome = ?, tipo = ?, tag_nfc = ?, ativo = ? WHERE id = ?",
                          (nome, tipo, tag, ativo, usuario_id))
-            if not ativo:
-                conn.execute("UPDATE sessao SET revogada = 1 WHERE usuario_id = ?", (usuario_id,))
         auditar(conn, None, "usuario_salvo", {"usuario_id": usuario_id, "nome": nome, "tipo": tipo})
     return {"ok": True, "id": usuario_id, "msg": "Usuario salvo"}
 
@@ -984,8 +861,11 @@ def listar_itens(conn, estado=None, tipo_id=None, busca=None):
     else:
         sql += " AND f.estado <> 'removido'"
     if tipo_id:
+        try:
+            args.append(int(tipo_id))
+        except (TypeError, ValueError):
+            raise ErroNegocio("tipo_id invalido", 400)
         sql += " AND f.item_tipo_id = ?"
-        args.append(int(tipo_id))
     if busca:
         sql += " AND (f.rotulo LIKE ? OR f.tag_nfc LIKE ? OR f.qr_code LIKE ? OR t.nome LIKE ?)"
         args += ["%" + busca + "%"] * 4
@@ -1025,6 +905,11 @@ def remover_item(conn, item_id):
     if item is None:
         raise ErroNegocio("Item nao encontrado", 404)
     with transacao(conn):
+        item = conn.execute("SELECT * FROM item_fisico WHERE id = ?", (item_id,)).fetchone()
+        if item is None:
+            raise ErroNegocio("Item nao encontrado", 404)
+        if item["estado"] in ("removido", "removido_pendente"):
+            raise ErroNegocio("Item ja esta marcado como %s" % item["estado"], 409)
         novo = "removido_pendente" if item["estado"] == "emprestado" else "removido"
         conn.execute("UPDATE item_fisico SET estado = ?, atualizado_em = ? WHERE id = ?", (novo, agora(), item_id))
         _inserir_registro(conn, ctx, "remocao", item_fisico_id=item_id, leitor="manual",
@@ -1196,13 +1081,11 @@ def mensagem_integridade(exc):
 # ---------------------------------------------------------------------------
 
 def _tz_offset_s():
-    import time
     return -time.altzone if time.localtime().tm_isdst > 0 else -time.timezone
 
 
 def sync_snapshot(conn):
     """Retorna catalogo compacto para cache local na flash (LittleFS) da CYD."""
-    import time
     usuarios = [
         {"id": r["id"], "nome": r["nome"], "tipo": r["tipo"], "tag": r["tag_nfc"]}
         for r in conn.execute(
@@ -1242,7 +1125,7 @@ def sync_snapshot(conn):
         for r in conn.execute(
             """SELECT a.monitor_id, a.autorizador_id, a.expira_em, u.nome AS autorizador_nome
                FROM autorizacao_sessao a JOIN usuario u ON u.id = a.autorizador_id
-               WHERE a.revogada = 0 AND a.sem_autorizacao = 0
+               WHERE a.revogada = 0
                  AND (a.expira_em IS NULL OR a.expira_em > ?)""", (agora(),))
     ]
     return {
@@ -1302,12 +1185,14 @@ def sync_lote(conn, dispositivo, eventos):
     Cada evento possui um uuid unico; reenvios sao idempotentes.
     Conflitos de negocio sao registrados em auditoria sem travar o restante da fila.
     """
-    import time
     if not isinstance(eventos, list):
         raise ErroNegocio("Campo 'eventos' deve ser uma lista", 400)
 
-    # Ordenacao cronologica (preservando ordem original em caso de empate)
-    ordenados = sorted(enumerate(eventos), key=lambda par: (str((par[1] or {}).get("data") or ""), par[0]))
+    # Ordenacao cronologica (segura mesmo se houver item nao-dict)
+    ordenados = sorted(
+        enumerate(eventos),
+        key=lambda par: (str(par[1].get("data") or "") if isinstance(par[1], dict) else "", par[0]),
+    )
 
     confirmados = []
     aplicados = 0
@@ -1334,19 +1219,33 @@ def sync_lote(conn, dispositivo, eventos):
 
         uid_tag = normalizar_uid(ev.get("usuario_tag") or "")
         u = conn.execute("SELECT * FROM usuario WHERE tag_nfc = ?", (uid_tag,)).fetchone() if uid_tag else None
-        if u is None:
-            u = usuario_painel(conn)
-
-        ctx = Ctx(usuario=u, dispositivo=dispositivo, data_evento=data_para_gravar, relogio_confiavel=rel_ok)
         payload = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
 
+        if u is None:
+            msg_erro = "Tag de usuario nao cadastrada: %s" % (uid_tag or "(vazia)")
+            with transacao(conn):
+                auditar(conn, None, "sync_conflito",
+                        {"uuid": ev_uuid, "op": op, "data": data_para_gravar, "dispositivo": dispositivo,
+                         "usuario_tag": uid_tag, "erro": msg_erro, "payload": payload}, alerta=True)
+                conn.execute(
+                    """INSERT OR IGNORE INTO sync_evento_aplicado
+                       (uuid, dispositivo_id, op, data_evento, aplicado_em, status, msg)
+                       VALUES (?,?,?,?,?,'conflito',?)""",
+                    (ev_uuid, dispositivo, op, data_para_gravar, agora(), msg_erro))
+            confirmados.append(ev_uuid)
+            conflitos += 1
+            continue
+
+        ctx = Ctx(usuario=u, dispositivo=dispositivo, data_evento=data_para_gravar, relogio_confiavel=rel_ok)
+
         try:
-            res = _executar_evento_offline(conn, ctx, op, payload)
-            conn.execute(
-                """INSERT OR IGNORE INTO sync_evento_aplicado
-                   (uuid, dispositivo_id, op, data_evento, aplicado_em, status, msg)
-                   VALUES (?,?,?,?,?,'ok',?)""",
-                (ev_uuid, dispositivo, op, data_para_gravar, agora(), res.get("msg", "")))
+            with transacao(conn):
+                res = _executar_evento_offline(conn, ctx, op, payload)
+                conn.execute(
+                    """INSERT OR IGNORE INTO sync_evento_aplicado
+                       (uuid, dispositivo_id, op, data_evento, aplicado_em, status, msg)
+                       VALUES (?,?,?,?,?,'ok',?)""",
+                    (ev_uuid, dispositivo, op, data_para_gravar, agora(), res.get("msg", "")))
             confirmados.append(ev_uuid)
             aplicados += 1
         except (ErroNegocio, sqlite3.IntegrityError) as exc:

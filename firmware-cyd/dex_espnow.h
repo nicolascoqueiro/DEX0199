@@ -1,6 +1,5 @@
 #pragma once
 #include <stdint.h>
-#include <string.h>
 
 // Protocolo compacto ESP-NOW bidirecional (S3 -> CYD QR + CYD -> S3 ACK)
 // Funciona sem Wi-Fi e permite varredura automatica de canal pela S3.

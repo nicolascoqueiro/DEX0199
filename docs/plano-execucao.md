@@ -10,10 +10,11 @@ Este plano transforma o MVP já implementado na branch `dev` em um sistema **est
 > [!WARNING]
 > **Risco crítico — Descasamento de canal Wi-Fi:** O rádio ESP-NOW só entrega pacotes se a S3 e a CYD estiverem no **mesmo canal**. Se a CYD conectar no Wi-Fi da escola (ex.: canal 6) e a S3 perder o Wi-Fi (caindo para o canal 1), a S3 lerá o QR Code, piscará o LED, mas a CYD não receberá nada.
 
-* **Como resolver de forma inteligente:**
-  1. Implementar um **ACK rápido via ESP-NOW** (CYD devolve 1 pacote de confirmação de 8 bytes ao receber o QR).
-  2. Se a S3 não receber o ACK no canal atual, ela faz um **varrimento automático** nos canais mais comuns (`1, 6, 11` e depois `1..13` — leva menos de 150 ms) até receber o ACK e trava naquele canal.
-  3. **Bônus físico:** colocar um LED verde/vermelho (ou buzzer) na S3 que só dá o "bip de sucesso" quando a CYD confirmar o recebimento.
+* **Como foi resolvido (implementado em `dex_espnow.h` e `firmware-s3`):**
+  1. **ACK rápido via ESP-NOW:** a CYD devolve 1 pacote de confirmação (`DexAckPacket`, **13 bytes**) ao receber o QR (`magic`, `keyHash`, `seq`, `channel`).
+  2. **Varredura automática de canal:** se a S3 não receber o ACK no canal atual (`120 ms` de espera inicial), e estiver sem Wi-Fi, ela varre os canais `1, 6, 11` e depois `2..13` (`70 ms` por canal — `~840 ms` no pior caso) até receber o ACK e trava naquele canal.
+  3. **Feedback físico:** o LED de status na S3 pisca `2×` quando há entrega confirmada (ACK ESP-NOW ou fallback HTTP) e `4×` quando ambos falham.
+  4. **Deduplicação S3 → Servidor (`apenas_log`):** quando o ESP-NOW recebe ACK, a S3 envia `"apenas_log": true` em `POST /api/camera/leitura`, mantendo o log no painel web sem reenfileirar o QR para o polling da CYD.
 
 ### B. Rede Escolar (Wi-Fi, Firewall e IP)
 * **O que pode dar errado:**
@@ -24,11 +25,12 @@ Este plano transforma o MVP já implementado na branch `dev` em um sistema **est
 * **Como resolver de forma inteligente:**
   * **Curto prazo (bancada e piloto):** testar primeiro com o **hotspot do celular** ou um roteador simples dedicado ao laboratório (IP fixo reservado por MAC).
   * **Médio prazo (produção):** subir `server/dex_server.py` em uma hospedagem simples com HTTPS (ex.: VPS, Railway ou Render) — o firmware já suporta `https://` em `SERVER_URL`. Assim o sistema independe de IP local e os professores acessam o painel web de qualquer lugar.
-  * **Melhoria recomendada no firmware:** adicionar **2 redes Wi-Fi de fallback** em `config.h` (ex.: `1ª: Wi-Fi da escola`, `2ª: Hotspot do celular do professor` para forçar sincronização de emergência).
+  * **2 redes Wi-Fi de fallback (implementado):** `WIFI_SSID` / `WIFI_PASS` (escola) e `WIFI_SSID_2` / `WIFI_PASS_2` (hotspot do celular para sincronização de emergência) já estão disponíveis em `config.h` de ambos os firmwares.
 
 ### C. Hardware, Energia e Montagem Física
-* **Queda de tensão (*Brownout*):** ESP32-S3 com câmera + Wi-Fi e CYD com backlight + PN532 têm picos de 400–500 mA. Cabos USB finos ou portas USB fracas causam reinícios aleatórios na hora da leitura.
-  * *Solução:* Usar **fontes 5V / 2A** dedicadas e cabos USB curtos de boa qualidade.
+* **Queda de tensão (*Brownout*) e failover de emergência:** ESP32-S3 com câmera + Wi-Fi e CYD com backlight + PN532 têm picos de 400–500 mA. Cabos finos ou pilhas sem regulação causam reinícios aleatórios na leitura.
+  * *Solução (hardware v0.3):* Arquitetura de baixo custo **`Fonte 12V/2A + 6×AA (3×2) → 2× Diodo Schottky SS34 (OR-ing) → Regulador Buck MP1584EN (5.00V)`** com fusível `2A`, capacitores `1000 µF` (entrada) + `470 µF / 100 nF` (saída) e LED verde `5 mm` indicador de tomada. Ver [docs/hardware/README.md](hardware/README.md), [docs/hardware/cabos_e_conexoes.md](hardware/cabos_e_conexoes.md) e [hardware/3d/](../hardware/3d/).
+  * *Segurança:* **nunca** conectar o cabo USB-C na CYD ou na ESP32-S3 enquanto a fonte `12V` estiver ligada ou a chave `KCD1` das pilhas estiver em `ON`.
 * **Barramento I2C (`PN532` + `DS3231` no conector `CN1`):**
   * Conferir chaves DIP do PN532 V3 em modo I2C (`1` e `0`).
   * Alimentar o módulo `DS3231` sempre em **3.3V** com pilha **CR2032 nova** (evita sobrecarga de bateria presente em módulos ZS-042 ligados em 5V).
@@ -36,7 +38,7 @@ Este plano transforma o MVP já implementado na branch `dev` em um sistema **est
 * **Calibração do Touch da CYD:** Lotes diferentes da CYD podem ter eixos invertidos ou deslocados.
   * *Solução:* Validar os 4 cantos no Serial Monitor antes do piloto e ajustar `TOUCH_MIN_X/MAX_X/MIN_Y/MAX_Y` em `firmware-cyd/config.h`.
 * **Queda de energia durante escrita na Flash:**
-  * *Solução:* Já usamos escrita atômica (`/fila.tmp` → `/fila.jsonl`) na fila; vale aplicar o mesmo padrão (`/catalogo.tmp` → `/catalogo.json`) para proteger o catálogo local contra corrupção em quedas abruptas de energia.
+  * *Solução (implementada):* escrita atômica via arquivo temporário (`LittleFS.rename` com fallback e recuperação automática de `.tmp` no boot) para `/meta.json`, `/catalogo.json` e `/fila.jsonl`, além de descarte seguro de linhas JSON corrompidas (*poison pill*).
 
 ### D. Leitura de QR Code no Dia a Dia (Ergonomia)
 * **O que pode dar errado:** Lente fora de foco, reflexo de lâmpada fluorescente em etiqueta plastificada brilhante, ou QR Code denso demais (URL longa).
@@ -87,16 +89,17 @@ flowchart LR
 ### Fase 3 — Endurecimento Técnico (Melhorias de Alta Alavancagem)
 *Objetivo: eliminar os 3 pontos mais frágeis antes do piloto.*
 
-- [ ] **ESP-NOW com ACK + troca automática de canal** (garante comunicação S3 ↔ CYD mesmo se apenas uma das placas perder o Wi-Fi).
-- [ ] **Escrita atômica no `/catalogo.json`** (`/catalogo.tmp` → rename) para proteção contra queda de energia.
-- [ ] **2ª rede Wi-Fi de fallback** em `config.h` (escola + hotspot de emergência).
+- [x] **ESP-NOW com ACK + troca automática de canal** (`DexAckPacket` 13 bytes + varredura `1, 6, 11, 2..13`, implementado em `dex_espnow.h`, `firmware-cyd` e `firmware-s3`).
+- [x] **Escrita atômica no `/catalogo.json`**, `/meta.json` e `/fila.jsonl` (com recuperação automática de `.tmp` no boot e proteção contra linha JSON corrompida em `local_store.h`).
+- [x] **2ª rede Wi-Fi de fallback** em `config.h` (`WIFI_SSID_2` / `WIFI_PASS_2` em ambos os firmwares).
+- [x] **Saneamento técnico e consenso multi-agente** (ver [docs/analise-consenso.md](analise-consenso.md): schema v3 com 19 tabelas, remoção das 18 rotas legadas `/api/kiosk/*`, `apenas_log` na câmera, correção do underflow de sessão na CYD e revisão 3D v0.3).
 - [ ] **Decisão de hospedagem do servidor:** escolher entre PC/Raspberry fixo no laboratório ou deploy na nuvem (`https://`).
 
 ### Fase 4 — Acabamento Físico (Mentalidade Maker)
 *Objetivo: deixar o hardware à prova de uso diário por alunos.*
 
-- [ ] Montar suporte/caixa para a **CYD + PN532 + DS3231** (deixando a área do leitor NFC marcada com um adesivo "Encoste o Crachá Aqui").
-- [ ] Montar o **berço fixo da câmera ESP32-S3** na distância exata de foco validada na Fase 1 (com boa iluminação).
+- [ ] Imprimir e montar o **totem 3D modular v0.3** em [hardware/3d/](../hardware/3d/) (`01_base`, `02_frontal`, `03_braco`, `04_tampa`) seguindo [docs/hardware/README.md](hardware/README.md) e [docs/hardware/cabos_e_conexoes.md](hardware/cabos_e_conexoes.md) (já inclui berço QR `90×90 mm`, foco fixo `145 mm`, porta-caneta estilo loteria e trilhas `T1`–`T7`).
+- [ ] Colar adesivo "Encoste o Crachá Aqui" na área NFC (`PN532`, parede `1.6 mm` sem metal) e fixar o cordão espiral (`~35 cm`) na caneta stylus da CYD.
 - [ ] Imprimir **10 a 15 etiquetas QR** (`DEX-0001`..`DEX-0015`) com código curto e proteção fosca, colar nos itens do piloto e cadastrar no painel web.
 
 ### Fase 5 — Piloto Controlado na Escola (1 Semana)

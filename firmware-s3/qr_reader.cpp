@@ -176,7 +176,6 @@ bool QrReader::tryDecodeCurrent(QrReadResult &out)
         out.valid = true;
         out.payload = payload;
         out.version = dataBuf_->version;
-        out.eccLevel = dataBuf_->ecc_level;
         out.error = "";
         return true;
       }
@@ -254,7 +253,7 @@ QrReadResult QrReader::decodeGrayscale(const uint8_t *grayBuf, size_t len, int w
         stretchContrast(grayBuf, dst, expected);
       }
       quirc_end(ctx_);
-      decoded = tryDecodeCurrent(res);
+      tryDecodeCurrent(res);
     }
   }
 

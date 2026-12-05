@@ -6,7 +6,6 @@ CREATE TABLE pesquisa (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     uuid TEXT UNIQUE NOT NULL,
     titulo TEXT NOT NULL,
-    experiencia_id INTEGER REFERENCES experiencia(id),
     ativa INTEGER NOT NULL DEFAULT 1 CHECK (ativa IN (0,1)),
     criada_em TEXT NOT NULL
 );
@@ -28,6 +27,5 @@ CREATE TABLE feedback (
     opcao_id INTEGER REFERENCES pesquisa_opcao(id),
     comentario TEXT,
     data TEXT NOT NULL,
-    enviado INTEGER NOT NULL DEFAULT 0 CHECK (enviado IN (0,1)),
     UNIQUE(experiencia_id, usuario_id)   -- um feedback por professor por experiencia
 );

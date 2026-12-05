@@ -18,7 +18,7 @@
 
 // Identificador desta camera no painel web
 #define DEVICE_ID   "s3-01"
-#define FW_VERSION  "2.0.0-offline"
+#define FW_VERSION  "2.1.0-offline"
 
 // =====================================================================
 // Modelo da placa ESP32-S3 com camera (deixe APENAS UM descomentado)
@@ -35,4 +35,4 @@
 #define QR_COOLDOWN_MS     2500
 #define HEARTBEAT_MS       20000
 #define WIFI_RETRY_MS      30000
-#define HTTP_TIMEOUT_MS    4000
+#define HTTP_TIMEOUT_MS    2000

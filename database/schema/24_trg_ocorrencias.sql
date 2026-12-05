@@ -35,7 +35,8 @@ BEGIN
         ELSE estado
     END,
     atualizado_em = NEW.data
-    WHERE id = NEW.item_fisico_id;
+    WHERE id = NEW.item_fisico_id
+      AND estado <> 'removido';
 END;
 
 -- Item individual encontrado resolve as ocorrencias de perda abertas
@@ -80,7 +81,7 @@ BEGIN
     WHERE id = NEW.item_tipo_id;
 END;
 
--- Encontro (parcial ou total) de itens por quantidade resolve perdas abertas
+-- Encontro (parcial ou total) de itens por quantidade resolve a perda aberta mais antiga
 CREATE TRIGGER trg_encontro_parcial
 AFTER INSERT ON ocorrencia
 WHEN NEW.tipo = 'encontrado' AND NEW.item_tipo_id IS NOT NULL
@@ -95,9 +96,22 @@ BEGIN
         resolvida_em = CASE
             WHEN quantidade_resolvida + NEW.quantidade >= quantidade THEN NEW.data
             ELSE resolvida_em
+        END,
+        resolvida_por = CASE
+            WHEN quantidade_resolvida + NEW.quantidade >= quantidade THEN NEW.registrado_por
+            ELSE resolvida_por
+        END,
+        resolucao = CASE
+            WHEN quantidade_resolvida + NEW.quantidade >= quantidade THEN 'Item encontrado'
+            ELSE resolucao
         END
-    WHERE item_tipo_id = NEW.item_tipo_id
-      AND tipo IN ('perdido','furto')
-      AND status_resolucao <> 'resolvida'
-      AND id <> NEW.id;
+    WHERE id = (
+        SELECT id FROM ocorrencia
+        WHERE item_tipo_id = NEW.item_tipo_id
+          AND tipo IN ('perdido','furto')
+          AND status_resolucao <> 'resolvida'
+          AND id <> NEW.id
+        ORDER BY id ASC
+        LIMIT 1
+    );
 END;

@@ -25,7 +25,7 @@
 
 // Identificador deste terminal no servidor/painel web
 #define DEVICE_ID   "cyd-01"
-#define FW_VERSION  "2.0.0-offline"
+#define FW_VERSION  "2.1.0-offline"
 
 // Calibracao do touchscreen resistivo XPT2046 (padrao CYD em paisagem)
 #define TOUCH_MIN_X 200
@@ -37,7 +37,8 @@
 #define SYNC_INTERVAL_MS      15000   // tenta esvaziar a fila offline a cada 15s quando ha Wi-Fi
 #define SNAPSHOT_INTERVAL_MS  60000   // atualiza catalogo do servidor a cada 60s
 #define HEARTBEAT_MS          20000
-#define POLL_QR_MS            1200    // polling opcional do simulador web (quando online)
+#define ENABLE_WEB_SIMULATOR  1       // 1 = consulta fila /api/kiosk/leitura (simulador web e fallback HTTP)
+#define POLL_QR_MS            2000    // polling opcional do simulador web (quando online)
 #define WIFI_RETRY_MS         30000   // intervalo para tentar reconectar Wi-Fi quando offline
 #define HTTP_TIMEOUT_MS       5000
 #define NFC_COOLDOWN_MS       1200

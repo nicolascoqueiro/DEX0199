@@ -48,10 +48,12 @@ BEGIN
     WHERE id = OLD.experiencia_id;
 END;
 
--- Item com emprestimo aberto nao pode ser apagado fisicamente
-CREATE TRIGGER trg_bloqueia_delete_item_emprestado
-BEFORE DELETE ON item_fisico
-WHEN (SELECT COUNT(*) FROM emprestimo_aberto WHERE item_fisico_id = OLD.id) > 0
+-- Impede marcar item como 'removido' diretamente enquanto houver emprestimo aberto
+-- (use 'removido_pendente'; a FK ja bloqueia DELETE fisico)
+CREATE TRIGGER trg_bloqueia_remocao_item_emprestado
+BEFORE UPDATE OF estado ON item_fisico
+WHEN NEW.estado = 'removido'
+  AND (SELECT COUNT(*) FROM emprestimo_aberto WHERE item_fisico_id = OLD.id) > 0
 BEGIN
-    SELECT RAISE(ABORT, 'Item em empréstimo aberto não pode ser removido; marque removido_pendente');
+    SELECT RAISE(ABORT, 'Item em empréstimo aberto não pode virar removido; use removido_pendente');
 END;

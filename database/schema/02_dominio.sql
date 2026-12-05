@@ -1,5 +1,5 @@
 -- =====================================================================
--- 02 - Dominio: tipos de item, itens fisicos, usuarios e permissoes
+-- 02 - Dominio: tipos de item, itens fisicos e usuarios
 -- =====================================================================
 
 -- Tipos de item (categoria). Dois modos de controle:
@@ -47,15 +47,4 @@ CREATE TABLE usuario (
     ativo INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0,1)),
     escola_id INTEGER NOT NULL DEFAULT 1 REFERENCES escola(id),
     criado_em TEXT NOT NULL
-);
-
--- Permissoes discricionarias (reservado para fases futuras)
-CREATE TABLE permissao (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    usuario_id INTEGER NOT NULL REFERENCES usuario(id),
-    chave TEXT NOT NULL,
-    concedida_por INTEGER REFERENCES usuario(id),
-    concedida_em TEXT NOT NULL,
-    revogada_em TEXT,
-    UNIQUE(usuario_id, chave)
 );

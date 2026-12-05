@@ -15,6 +15,5 @@ CREATE TABLE escola (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     uuid TEXT UNIQUE NOT NULL,
     nome TEXT NOT NULL,
-    codigo TEXT UNIQUE NOT NULL,
-    sincronizado_em TEXT
+    codigo TEXT UNIQUE NOT NULL
 );

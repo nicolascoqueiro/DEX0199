@@ -23,12 +23,3 @@ CREATE TABLE experiencia (
                OR decisao_encerramento IS NULL),
     criado_em TEXT NOT NULL
 );
-
-CREATE TABLE experiencia_docente (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    experiencia_id INTEGER NOT NULL REFERENCES experiencia(id),
-    usuario_id INTEGER NOT NULL REFERENCES usuario(id),
-    papel TEXT NOT NULL DEFAULT 'responsavel'
-        CHECK (papel IN ('responsavel','monitor','apoio')),
-    UNIQUE(experiencia_id, usuario_id)
-);

@@ -7,13 +7,11 @@ INSERT INTO escola (id, uuid, nome, codigo) VALUES
 
 INSERT INTO config (chave, valor, atualizado_em) VALUES
     ('escola_id', '1', datetime('now','localtime')),
-    ('schema_version', '2', datetime('now','localtime')),
+    ('schema_version', '3', datetime('now','localtime')),
     ('ultima_sync', '', datetime('now','localtime')),
-    ('ultima_sync_ntp', '', datetime('now','localtime')),
     ('ttl_sessao_minutos', '5', datetime('now','localtime')),
     ('ttl_autorizacao_horas', '2', datetime('now','localtime')),
-    ('prazo_casa_dias', '7', datetime('now','localtime')),
-    ('janela_relogio_horas', '24', datetime('now','localtime'));
+    ('prazo_casa_dias', '7', datetime('now','localtime'));
 
 -- Usuario tecnico usado para registrar acoes feitas pelo painel web.
 -- A "tag" nao e um UID NFC valido, portanto ninguem consegue logar com ele no terminal.

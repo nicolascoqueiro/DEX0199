@@ -34,8 +34,9 @@ static const int CAM_WIDTH = 320;
 static const int CAM_HEIGHT = 240;
 static const size_t CAM_FRAME_BYTES = (size_t)CAM_WIDTH * (size_t)CAM_HEIGHT;
 
-// Mutex para proteger acesso a camera entre a task de QR e o /capture HTTP
+// Mutex para proteger acesso a camera e ao radio Wi-Fi/ESP-NOW entre cores 0 e 1
 static SemaphoreHandle_t camMutex = nullptr;
+static SemaphoreHandle_t wifiMutex = nullptr;
 
 // Estado compartilhado
 static bool cameraOK = false;
@@ -146,6 +147,13 @@ bool enviarQrEspNow(const String &codigo)
   if (!espNowOK)
     return false;
 
+  bool locked = (wifiMutex != nullptr && xSemaphoreTake(wifiMutex, pdMS_TO_TICKS(1500)) == pdTRUE);
+  if (wifiMutex != nullptr && !locked)
+  {
+    Serial.println("[ESP-NOW] Radio ocupado (reconexao Wi-Fi); envio adiado.");
+    return false;
+  }
+
   bool wifiConectado = (WiFi.status() == WL_CONNECTED);
   uint8_t canalInicial = wifiConectado ? (uint8_t)WiFi.channel() : ultimoCanalCyd;
   if (canalInicial < 1 || canalInicial > 13)
@@ -165,7 +173,7 @@ bool enviarQrEspNow(const String &codigo)
   strncpy(pkt.codigo, codigo.c_str(), sizeof(pkt.codigo) - 1);
 
   espNowEnviados++;
-  bool ok = tentarEnvioNoCanal(pkt, canalInicial, !wifiConectado, 45);
+  bool ok = tentarEnvioNoCanal(pkt, canalInicial, !wifiConectado, 120);
 
   // Se nao houve ACK e estamos sem Wi-Fi, varre os canais ate achar o canal da CYD
   if (!ok && !wifiConectado)
@@ -176,7 +184,7 @@ bool enviarQrEspNow(const String &codigo)
       uint8_t ch = ordemCanais[i];
       if (ch == canalInicial)
         continue;
-      if (tentarEnvioNoCanal(pkt, ch, true, 25))
+      if (tentarEnvioNoCanal(pkt, ch, true, 70))
       {
         ultimoCanalCyd = ch;
         ok = true;
@@ -189,6 +197,9 @@ bool enviarQrEspNow(const String &codigo)
       esp_wifi_set_channel(ultimoCanalCyd, WIFI_SECOND_CHAN_NONE);
     }
   }
+
+  if (locked)
+    xSemaphoreGive(wifiMutex);
 
   if (ok)
   {
@@ -204,25 +215,36 @@ bool enviarQrEspNow(const String &codigo)
   return ok;
 }
 
+static bool ssidValido(const char *ssid)
+{
+  return ssid != nullptr && ssid[0] != '\0' && strcmp(ssid, "SEU_WIFI_AQUI") != 0;
+}
+
 bool conectarWifiComFallback(unsigned long timeoutMs)
 {
   if (WiFi.status() == WL_CONNECTED)
     return true;
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-  unsigned long t0 = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - t0 < timeoutMs)
-  {
-    delay(250);
-  }
-  if (WiFi.status() == WL_CONNECTED)
-    return true;
+  if (!ssidValido(WIFI_SSID) && !ssidValido(WIFI_SSID_2))
+    return false;
 
-  if (strlen(WIFI_SSID_2) > 0)
+  if (ssidValido(WIFI_SSID))
+  {
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+    unsigned long t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - t0 < timeoutMs)
+    {
+      delay(250);
+    }
+    if (WiFi.status() == WL_CONNECTED)
+      return true;
+  }
+
+  if (ssidValido(WIFI_SSID_2))
   {
     Serial.println("[WiFi] Tentando rede secundaria...");
     WiFi.disconnect(false);
     WiFi.begin(WIFI_SSID_2, WIFI_PASS_2);
-    t0 = millis();
+    unsigned long t0 = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - t0 < timeoutMs)
     {
       delay(250);
@@ -239,26 +261,44 @@ int httpPost(const String &path, const String &body)
   if (WiFi.status() != WL_CONNECTED)
     return -1;
 
-  String url = String(SERVER_URL) + path;
+  String base = String(SERVER_URL);
+  while (base.endsWith("/"))
+    base.remove(base.length() - 1);
+  String url = base + path;
+
   HTTPClient http;
-  WiFiClientSecure clientSec;
+  WiFiClientSecure *clientSec = nullptr;
   http.setTimeout(HTTP_TIMEOUT_MS);
 
-  bool ok = url.startsWith("https://")
-                ? (clientSec.setInsecure(), http.begin(clientSec, url))
-                : http.begin(url);
+  bool ok = false;
+  if (url.startsWith("https://"))
+  {
+    clientSec = new WiFiClientSecure();
+    if (!clientSec)
+      return -1;
+    clientSec->setInsecure();
+    ok = http.begin(*clientSec, url);
+  }
+  else
+  {
+    ok = http.begin(url);
+  }
   if (!ok)
+  {
+    delete clientSec;
     return -1;
+  }
 
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Api-Key", API_KEY);
   http.addHeader("X-Dispositivo", DEVICE_ID);
   int code = http.POST(body);
   http.end();
+  delete clientSec;
   return code;
 }
 
-bool enviarLeituraServidor(const String &codigo)
+bool enviarLeituraServidor(const String &codigo, bool apenasLog)
 {
   if (WiFi.status() != WL_CONNECTED)
     return false;
@@ -267,6 +307,7 @@ bool enviarLeituraServidor(const String &codigo)
   payload["dispositivo"] = DEVICE_ID;
   payload["codigo"] = codigo;
   payload["origem"] = "qr";
+  payload["apenas_log"] = apenasLog;
   String body;
   serializeJson(payload, body);
 
@@ -328,7 +369,6 @@ bool iniciarCamera()
   cfg.xclk_freq_hz = 16000000;
   cfg.pixel_format = PIXFORMAT_GRAYSCALE;
   cfg.frame_size = FRAMESIZE_QVGA; // 320x240: rapido e nitido para QR
-  cfg.jpeg_quality = 12;
   cfg.fb_count = psramFound() ? 2 : 1;
   cfg.grab_mode = psramFound() ? CAMERA_GRAB_LATEST : CAMERA_GRAB_WHEN_EMPTY;
   cfg.fb_location = psramFound() ? CAMERA_FB_IN_PSRAM : CAMERA_FB_IN_DRAM;
@@ -359,6 +399,12 @@ bool iniciarCamera()
   if (err != ESP_OK)
   {
     Serial.printf("[CAM] Erro ao inicializar camera: 0x%x\n", err);
+    if (qrFrameBuf != nullptr)
+    {
+      free(qrFrameBuf);
+      qrFrameBuf = nullptr;
+    }
+    qrReader.end();
     return false;
   }
 
@@ -419,8 +465,9 @@ void processarFrameQR()
 
     // 1. Sempre envia direto para a CYD via ESP-NOW (funciona sem Wi-Fi!)
     bool okRadio = enviarQrEspNow(res.payload);
-    // 2. Se houver Wi-Fi, tambem registra no servidor para o painel web
-    bool okSrv = enviarLeituraServidor(res.payload);
+    // 2. Se houver Wi-Fi, envia ao servidor: apenas log se CYD ja confirmou ACK,
+    //    ou entra na fila HTTP como fallback se o ESP-NOW nao recebeu ACK.
+    bool okSrv = enviarLeituraServidor(res.payload, okRadio);
 
     if (okRadio || okSrv)
     {
@@ -472,7 +519,7 @@ void configurarWebDiagnostico()
     html += "<b>Servidor:</b> " + String(SERVER_URL) + "<br>";
     html += "<b>Camera:</b> <span id='st_cam'>--</span> | <b>QR:</b> <span id='st_qr'>--</span> | <b>ESP-NOW:</b> <span id='st_now'>--</span><br>";
     html += "<b>Frames QR:</b> <span id='st_frames'>0</span> | <b>Detectados:</b> <span id='st_det'>0</span> | <b>Decode:</b> <span id='st_ms'>0</span> ms<br>";
-    html += "<b>Total lidos:</b> <span id='st_lidos'>0</span> | <b>ESP-NOW TX:</b> <span id='st_tx'>0</span> | <b>HTTP:</b> <span id='st_http'>0</span><br>";
+    html += "<b>Total lidos:</b> <span id='st_lidos'>0</span> | <b>ESP-NOW TX/ACK:</b> <span id='st_tx'>0</span>/<span id='st_ack'>0</span> | <b>HTTP:</b> <span id='st_http'>0</span><br>";
     html += "<b>Ultimo QR:</b> <code id='st_code' class='qr'>(nenhum)</code><br>";
     html += "<b>Ultimo erro QR:</b> <span id='st_err'>-</span>";
     html += "</div>";
@@ -500,6 +547,7 @@ void configurarWebDiagnostico()
       "    document.getElementById('st_ms').textContent=d.decode_ms;"
       "    document.getElementById('st_lidos').textContent=d.lidos;"
       "    document.getElementById('st_tx').textContent=d.espnow_tx;"
+      "    document.getElementById('st_ack').textContent=d.espnow_ack;"
       "    document.getElementById('st_http').textContent=d.http_status;"
       "    document.getElementById('st_code').textContent=d.ultimo_qr||'(nenhum)';"
       "    document.getElementById('st_err').textContent=d.ultimo_erro||'-';"
@@ -584,14 +632,25 @@ void setup()
 #endif
 
   camMutex = xSemaphoreCreateMutex();
-  cameraOK = iniciarCamera();
+  wifiMutex = xSemaphoreCreateMutex();
+  if (camMutex == nullptr || wifiMutex == nullptr)
+  {
+    Serial.println("[SYS] Erro critico ao criar mutex FreeRTOS!");
+  }
+  cameraOK = (camMutex != nullptr) ? iniciarCamera() : false;
 
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
   WiFi.setAutoReconnect(false);
-  Serial.print("[WiFi] Conectando");
-  conectarWifiComFallback(7000);
-  Serial.println();
+  if (ssidValido(WIFI_SSID) || ssidValido(WIFI_SSID_2))
+  {
+    Serial.println("[WiFi] Conectando...");
+    conectarWifiComFallback(7000);
+  }
+  else
+  {
+    Serial.println("[WiFi] SSID nao configurado — operando 100% offline via ESP-NOW.");
+  }
 
   iniciarEspNow();
   configurarWebDiagnostico();
@@ -612,9 +671,13 @@ void setup()
   }
 
   // Task dedicada no core 0 com 24KB de stack para decodificacao QR
-  if (cameraOK && qrReader.isReady())
+  if (cameraOK && qrReader.isReady() && camMutex != nullptr)
   {
-    xTaskCreatePinnedToCore(taskLeitorQR, "qr_task", 24576, nullptr, 1, nullptr, 0);
+    BaseType_t okTask = xTaskCreatePinnedToCore(taskLeitorQR, "qr_task", 24576, nullptr, 1, nullptr, 0);
+    if (okTask != pdPASS)
+    {
+      Serial.println("[QR] Erro ao criar taskLeitorQR no Core 0!");
+    }
   }
 }
 
@@ -631,13 +694,23 @@ void loop()
       enviarHeartbeat();
     }
   }
-  else if (agora - ultimoRetryWifi >= WIFI_RETRY_MS)
+  else if ((ssidValido(WIFI_SSID) || ssidValido(WIFI_SSID_2)) && agora - ultimoRetryWifi >= WIFI_RETRY_MS)
   {
     ultimoRetryWifi = agora;
-    if (!conectarWifiComFallback(3500))
+    if (wifiMutex == nullptr || xSemaphoreTake(wifiMutex, pdMS_TO_TICKS(500)) == pdTRUE)
     {
-      WiFi.disconnect(false);
-      esp_wifi_set_channel(ultimoCanalCyd, WIFI_SECOND_CHAN_NONE);
+      if (conectarWifiComFallback(3500))
+      {
+        ultimoCanalCyd = (uint8_t)WiFi.channel();
+        Serial.printf("[WiFi] Reconectado (ch=%u): %s\n", ultimoCanalCyd, WiFi.localIP().toString().c_str());
+      }
+      else
+      {
+        WiFi.disconnect(false);
+        esp_wifi_set_channel(ultimoCanalCyd, WIFI_SECOND_CHAN_NONE);
+      }
+      if (wifiMutex != nullptr)
+        xSemaphoreGive(wifiMutex);
     }
   }
 

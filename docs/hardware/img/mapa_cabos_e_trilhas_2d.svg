@@ -1,0 +1,738 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3600 2520" width="3600" height="2520" font-family="'Segoe UI', Arial, Helvetica, sans-serif">
+  <defs>
+    <pattern id="gMin" width="30.5" height="30.5" patternUnits="userSpaceOnUse"><path d="M 30.5 0 L 0 0 0 30.5" fill="none" stroke="#e2e8f0" stroke-width="0.8"/></pattern>
+    <pattern id="gMaj" width="122" height="122" patternUnits="userSpaceOnUse"><rect width="122" height="122" fill="url(#gMin)"/><path d="M 122 0 L 0 0 0 122" fill="none" stroke="#cbd5e1" stroke-width="1.2"/></pattern>
+    <pattern id="wHatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#cbd5e1"/><line x1="0" y1="0" x2="0" y2="9" stroke="#334155" stroke-width="2.4"/></pattern>
+    <pattern id="chWall" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#475569"/><line x1="0" y1="0" x2="0" y2="6" stroke="#1e293b" stroke-width="1.5"/></pattern>
+    <marker id="aRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1.5L9 5L1 8.5Z" fill="#dc2626"/></marker>
+    <marker id="aOrg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1.5L9 5L1 8.5Z" fill="#ea580c"/></marker>
+    <marker id="aGrn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1.5L9 5L1 8.5Z" fill="#16a34a"/></marker>
+    <marker id="aBlu" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1.5L9 5L1 8.5Z" fill="#2563eb"/></marker>
+    <marker id="aPur" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1.5L9 5L1 8.5Z" fill="#7e22ce"/></marker>
+    <marker id="aBlk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1.5L9 5L1 8.5Z" fill="#1e293b"/></marker>
+    <filter id="sh" x="-2%" y="-2%" width="104%" height="104%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.08"/></filter>
+  </defs>
+  <rect width="3600" height="2520" fill="#e8eef5"/>
+  <rect x="28" y="28" width="3544" height="2464" fill="#f8fafc" stroke="#0f172a" stroke-width="4"/>
+  <rect x="38" y="38" width="3524" height="2444" fill="none" stroke="#475569" stroke-width="1.4"/>
+  <rect x="38" y="38" width="3524" height="108" fill="#0f172a"/>
+  <rect x="38" y="140" width="3524" height="6" fill="#16a34a"/>
+  <text x="72" y="88" fill="#ffffff" font-size="35" font-weight="800" letter-spacing="1">MAPA DE CABOS, TRILHAS 3D (T1–T7) E CONEXÕES (C01–C20) — DEX0199 v0.3</text>
+  <text x="72" y="122" fill="#cbd5e1" font-size="18.5">Roteamento físico completo nas 4 peças 3D · Etiquetas dos 20 fios · Polaridades de conectores e diodos · Guia completo: docs/hardware/cabos_e_conexoes.md</text>
+  <rect x="2920" y="60" width="280" height="60" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="3060" y="84" fill="#94a3b8" font-size="12.5" font-weight="700" text-anchor="middle">TRILHAS / ALÇAS</text>
+  <text x="3060" y="108" fill="#fde68a" font-size="18" font-weight="800" text-anchor="middle">T1–T7 · Z1, Z2, Z3</text>
+  <rect x="3220" y="60" width="308" height="60" rx="6" fill="#15803d" stroke="#4ade80" stroke-width="1.5"/>
+  <text x="3374" y="84" fill="#dcfce7" font-size="12.5" font-weight="700" text-anchor="middle">CHICOTES MAPEADOS</text>
+  <text x="3374" y="108" fill="#ffffff" font-size="18" font-weight="800" text-anchor="middle">C01–C20 + RF01 (ESP-NOW)</text>
+  <rect x="56" y="168" width="1572" height="1386" fill="#f8fafc" stroke="#0f172a" stroke-width="2.5" filter="url(#sh)"/>
+  <rect x="56" y="232" width="1572" height="1322" fill="url(#gMaj)"/>
+  <rect x="56" y="168" width="1572" height="64" fill="#1e293b"/>
+  <rect x="56" y="168" width="14" height="64" fill="#16a34a"/>
+  <text x="86" y="208" fill="#ffffff" font-size="22.5" font-weight="800">VISTA 01 — BASE INTERNA (PEÇA 01): TRILHAS FÍSICAS T1, T2, T3, T5, T7</text>
+  <text x="1600" y="207" fill="#86efac" font-size="16" font-weight="700" text-anchor="end">CORTE Z = 20 mm · ESC 6.1:1</text>
+  <text x="803.5" y="264" fill="#334155" font-size="15.5" font-weight="800" text-anchor="middle" letter-spacing="2">▲ TRASEIRA — TAMPA REMOVÍVEL (P4 12V + KCD1) ▲</text>
+  <text x="803.5" y="1534" fill="#0f172a" font-size="16" font-weight="800" text-anchor="middle" letter-spacing="2">▼ FRENTE — PAREDE 3.0 mm (LADO DO USUÁRIO) ▼</text>
+  <rect x="285" y="365" width="1037" height="1067.5" fill="url(#wHatch)" stroke="#0f172a" stroke-width="3.5"/>
+  <rect x="303.3" y="383.3" width="1000.4" height="1030.9" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+  <rect x="306.35" y="365" width="994.3" height="18.3" fill="#64748b" stroke="#0f172a" stroke-width="2"/>
+  <rect x="416.15" y="360.12" width="73.2" height="28.06" fill="#fef08a" stroke="#b45309" stroke-width="2.4"/>
+  <rect x="586.95" y="360.12" width="118.95" height="28.06" fill="#fecaca" stroke="#b91c1c" stroke-width="2.4"/>
+  <rect x="855.35" y="361.95" width="24.4" height="24.4" fill="#bae6fd" stroke="#0369a1" stroke-width="1.5"/>
+  <rect x="916.35" y="361.95" width="24.4" height="24.4" fill="#bae6fd" stroke="#0369a1" stroke-width="1.5"/>
+  <rect x="977.35" y="361.95" width="24.4" height="24.4" fill="#bae6fd" stroke="#0369a1" stroke-width="1.5"/>
+  <rect x="1038.35" y="361.95" width="24.4" height="24.4" fill="#bae6fd" stroke="#0369a1" stroke-width="1.5"/>
+  <rect x="1099.35" y="361.95" width="24.4" height="24.4" fill="#bae6fd" stroke="#0369a1" stroke-width="1.5"/>
+  <line x1="452.75" y1="360.12" x2="452.75" y2="326" stroke="#b45309" stroke-width="2.2"/>
+  <rect x="346.75" y="300" width="212" height="20" rx="4" fill="#fef9c3" stroke="#b45309" stroke-width="1.5"/>
+  <text x="452.75" y="314.42" fill="#78350f" font-size="13" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">JACK P4 12V (C01+ / C03−)</text>
+  <line x1="646.43" y1="360.12" x2="646.43" y2="326" stroke="#b91c1c" stroke-width="2.2"/>
+  <rect x="575.93" y="300" width="141" height="20" rx="4" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5"/>
+  <text x="646.43" y="314.42" fill="#7f1d1d" font-size="13" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">KCD1 (C04 / C05)</text>
+  <line x1="989.55" y1="361.95" x2="989.55" y2="326" stroke="#0369a1" stroke-width="2"/>
+  <rect x="907.55" y="300.25" width="164" height="19.5" rx="4" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+  <text x="989.55" y="314.25" fill="#0c4a6e" font-size="12.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">5× VENTILAÇÃO (4×24)</text>
+  <rect x="407" y="493.1" width="793" height="280.6" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="10,6"/>
+  <circle cx="370.4" cy="798.1" r="7.5" fill="#fff" stroke="#1e40af" stroke-width="2"/>
+  <line x1="359.9" y1="798.1" x2="380.9" y2="798.1" stroke="#1e40af" stroke-width="1.1"/>
+  <line x1="370.4" y1="787.6" x2="370.4" y2="808.6" stroke="#1e40af" stroke-width="1.1"/>
+  <circle cx="1236.6" cy="798.1" r="7.5" fill="#fff" stroke="#1e40af" stroke-width="2"/>
+  <line x1="1226.1" y1="798.1" x2="1247.1" y2="798.1" stroke="#1e40af" stroke-width="1.1"/>
+  <line x1="1236.6" y1="787.6" x2="1236.6" y2="808.6" stroke="#1e40af" stroke-width="1.1"/>
+  <circle cx="370.4" cy="468.7" r="7.5" fill="#fff" stroke="#1e40af" stroke-width="2"/>
+  <line x1="359.9" y1="468.7" x2="380.9" y2="468.7" stroke="#1e40af" stroke-width="1.1"/>
+  <line x1="370.4" y1="458.2" x2="370.4" y2="479.2" stroke="#1e40af" stroke-width="1.1"/>
+  <circle cx="1236.6" cy="468.7" r="7.5" fill="#fff" stroke="#1e40af" stroke-width="2"/>
+  <line x1="1226.1" y1="468.7" x2="1247.1" y2="468.7" stroke="#1e40af" stroke-width="1.1"/>
+  <line x1="1236.6" y1="458.2" x2="1236.6" y2="479.2" stroke="#1e40af" stroke-width="1.1"/>
+  <rect x="400.9" y="824.94" width="336" height="21" rx="4" fill="#eff6ff" fill-opacity="0.95" stroke="#93c5fd" stroke-width="1"/>
+  <text x="410.05" y="839.58" fill="#1d4ed8" font-size="11" font-weight="700">▲ Abertura v0.3: 130×46 mm (M3 em plástico sólido!)</text>
+  <circle cx="394.8" cy="1322.7" r="42.7" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5,4"/>
+  <circle cx="394.8" cy="474.8" r="42.7" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5,4"/>
+  <circle cx="1212.2" cy="1322.7" r="42.7" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5,4"/>
+  <circle cx="1212.2" cy="474.8" r="42.7" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5,4"/>
+  <circle cx="376.5" cy="1225.1" r="48.8" fill="#ffedd5" stroke="#c2410c" stroke-width="2.2" stroke-dasharray="6,3"/>
+  <text x="376.5" y="1222.05" fill="#9a3412" font-size="11" font-weight="800" text-anchor="middle">CANETA</text>
+  <text x="376.5" y="1241.57" fill="#c2410c" font-size="9.5" text-anchor="middle">Ø16</text>
+  <rect x="333.8" y="871.3" width="427" height="12.2" fill="url(#chWall)" stroke="#0f172a" stroke-width="1.6"/>
+  <rect x="333.8" y="505.3" width="12.2" height="366" fill="url(#chWall)" stroke="#0f172a" stroke-width="1.6"/>
+  <rect x="748.6" y="505.3" width="12.2" height="366" fill="url(#chWall)" stroke="#0f172a" stroke-width="1.6"/>
+  <rect x="333.8" y="493.1" width="274.5" height="12.2" fill="url(#chWall)" stroke="#0f172a" stroke-width="1.6"/>
+  <rect x="681.5" y="493.1" width="79.3" height="12.2" fill="url(#chWall)" stroke="#0f172a" stroke-width="1.6"/>
+  <rect x="346" y="505.3" width="402.6" height="366" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <rect x="608.3" y="490.05" width="73.2" height="18.3" fill="#fff7ed" stroke="#ea580c" stroke-width="2" stroke-dasharray="3,2"/>
+  <text x="547.3" y="676.1" fill="#92400e" font-size="21" font-weight="800" text-anchor="middle">BAIA 6×AA (3×2)</text>
+  <text x="547.3" y="715.75" fill="#78350f" font-size="15" font-weight="700" text-anchor="middle" font-family="Consolas, monospace">66×60×32 · Y=90..154</text>
+  <text x="547.3" y="752.35" fill="#b45309" font-size="13" font-weight="700" text-anchor="middle">Gravação 3D: &quot;6xAA (C04-C06)&quot;</text>
+  <text x="644.9" y="532.75" fill="#c2410c" font-size="11" font-weight="800" text-anchor="middle">▲ RASGO 12×7 mm ▲</text>
+  <rect x="423.6" y="438.6" width="162" height="17.5" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="504.6" y="450.92" fill="#14532d" font-size="10.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">18 mm livres (P4 / KCD1)</text>
+  <rect x="809.6" y="541.9" width="268.4" height="12.2" fill="url(#chWall)" stroke="#581c87" stroke-width="1.4"/>
+  <rect x="809.6" y="383.3" width="268.4" height="12.2" fill="url(#chWall)" stroke="#581c87" stroke-width="1.4"/>
+  <rect x="821.8" y="395.5" width="244" height="146.4" fill="#f3e8ff" stroke="#7e22ce" stroke-width="2.4" rx="4"/>
+  <circle cx="1004.8" cy="468.7" r="40" fill="#e9d5ff" stroke="#6b21a8" stroke-width="1.8" stroke-dasharray="4,3"/>
+  <text x="1004.8" y="474.8" fill="#581c87" font-size="11.5" font-weight="800" text-anchor="middle">CR2032</text>
+  <text x="895" y="450.4" fill="#581c87" font-size="15" font-weight="800" text-anchor="middle">RTC DS3231</text>
+  <text x="895" y="487" fill="#6b21a8" font-size="12.5" font-weight="700" text-anchor="middle" font-family="Consolas, monospace">X=86..130 · 0x68</text>
+  <text x="895" y="517.5" fill="#7e22ce" font-size="11.5" font-weight="700" text-anchor="middle">VCC = 3.3V!</text>
+  <rect x="809.6" y="590.7" width="329.4" height="231.8" fill="#fee2e2" stroke="#dc2626" stroke-width="2.6" rx="5"/>
+  <circle cx="827.9" cy="804.2" r="6" fill="#fff" stroke="#991b1b" stroke-width="2"/>
+  <line x1="818.9" y1="804.2" x2="836.9" y2="804.2" stroke="#991b1b" stroke-width="1.1"/>
+  <line x1="827.9" y1="795.2" x2="827.9" y2="813.2" stroke="#991b1b" stroke-width="1.1"/>
+  <circle cx="1120.7" cy="804.2" r="6" fill="#fff" stroke="#991b1b" stroke-width="2"/>
+  <line x1="1111.7" y1="804.2" x2="1129.7" y2="804.2" stroke="#991b1b" stroke-width="1.1"/>
+  <line x1="1120.7" y1="795.2" x2="1120.7" y2="813.2" stroke="#991b1b" stroke-width="1.1"/>
+  <circle cx="827.9" cy="609" r="6" fill="#fff" stroke="#991b1b" stroke-width="2"/>
+  <line x1="818.9" y1="609" x2="836.9" y2="609" stroke="#991b1b" stroke-width="1.1"/>
+  <line x1="827.9" y1="600" x2="827.9" y2="618" stroke="#991b1b" stroke-width="1.1"/>
+  <circle cx="1120.7" cy="609" r="6" fill="#fff" stroke="#991b1b" stroke-width="2"/>
+  <line x1="1111.7" y1="609" x2="1129.7" y2="609" stroke="#991b1b" stroke-width="1.1"/>
+  <line x1="1120.7" y1="600" x2="1120.7" y2="618" stroke="#991b1b" stroke-width="1.1"/>
+  <text x="974.3" y="660.85" fill="#991b1b" font-size="17" font-weight="800" text-anchor="middle">PLACA ENERGIA</text>
+  <text x="974.3" y="697.45" fill="#7f1d1d" font-size="13.5" font-weight="800" text-anchor="middle">Buck MP1584EN (5.00V)</text>
+  <text x="974.3" y="734.05" fill="#7f1d1d" font-size="12.5" font-weight="700" text-anchor="middle">D1/D2 + F1 + C1/C2 + R1</text>
+  <text x="974.3" y="770.65" fill="#b91c1c" font-size="12" font-weight="700" text-anchor="middle" font-family="Consolas, monospace">X=86..140 · 54×38 mm</text>
+  <text x="974.3" y="801.15" fill="#991b1b" font-size="11" font-weight="600" text-anchor="middle">(ver detalhe na Vista 04)</text>
+  <rect x="419.2" y="383.3" width="380.64" height="109.8" fill="#fef2f2" fill-opacity="0.65"/>
+  <rect x="760.8" y="419.9" width="39.04" height="402.6" fill="#fff7ed" fill-opacity="0.9"/>
+  <rect x="1139" y="712.7" width="106.75" height="51.24" fill="#f0fdf4" fill-opacity="0.9"/>
+  <rect x="1203.05" y="763.94" width="42.7" height="345.26" fill="#f0fdf4" fill-opacity="0.9"/>
+  <rect x="1078" y="456.5" width="109.8" height="51.24" fill="#faf5ff" fill-opacity="0.95"/>
+  <rect x="799.84" y="419.9" width="9.76" height="402.6" fill="url(#chWall)" stroke="#0f172a" stroke-width="1.3"/>
+  <rect x="1193.29" y="773.7" width="9.76" height="335.5" fill="url(#chWall)" stroke="#0f172a" stroke-width="1.3"/>
+  <rect x="1245.75" y="712.7" width="9.76" height="396.5" fill="url(#chWall)" stroke="#0f172a" stroke-width="1.3"/>
+  <rect x="1139" y="763.94" width="64.05" height="9.76" fill="url(#chWall)" stroke="#0f172a" stroke-width="1.3"/>
+  <rect x="1139" y="702.94" width="116.51" height="9.76" fill="url(#chWall)" stroke="#0f172a" stroke-width="1.3"/>
+  <rect x="870.6" y="858.49" width="97.6" height="9.76" fill="url(#chWall)" stroke="#0f172a" stroke-width="1.3"/>
+  <rect x="1078" y="507.74" width="109.8" height="9.76" fill="url(#chWall)" stroke="#0f172a" stroke-width="1.3"/>
+  <rect x="1078" y="446.74" width="109.8" height="9.76" fill="url(#chWall)" stroke="#0f172a" stroke-width="1.3"/>
+  <rect x="1102.4" y="468.7" width="61" height="33.55" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="3,2"/>
+  <rect x="1190.85" y="892.65" width="61" height="33.55" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="3,2"/>
+  <rect x="763.85" y="529.7" width="33.55" height="61" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="3,2"/>
+  <rect x="1126.8" y="993.3" width="176.9" height="292.8" fill="#ccfbf1" fill-opacity="0.55" stroke="#0f766e" stroke-width="2.2" stroke-dasharray="8,4"/>
+  <rect x="1193.9" y="1109.2" width="61" height="61" fill="#ffffff" stroke="#0f766e" stroke-width="3"/>
+  <circle cx="1175.6" cy="1261.7" r="6.5" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+  <line x1="1166.1" y1="1261.7" x2="1185.1" y2="1261.7" stroke="#0f766e" stroke-width="1.1"/>
+  <line x1="1175.6" y1="1252.2" x2="1175.6" y2="1271.2" stroke="#0f766e" stroke-width="1.1"/>
+  <circle cx="1273.2" cy="1261.7" r="6.5" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+  <line x1="1263.7" y1="1261.7" x2="1282.7" y2="1261.7" stroke="#0f766e" stroke-width="1.1"/>
+  <line x1="1273.2" y1="1252.2" x2="1273.2" y2="1271.2" stroke="#0f766e" stroke-width="1.1"/>
+  <circle cx="1175.6" cy="1017.7" r="6.5" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+  <line x1="1166.1" y1="1017.7" x2="1185.1" y2="1017.7" stroke="#0f766e" stroke-width="1.1"/>
+  <line x1="1175.6" y1="1008.2" x2="1175.6" y2="1027.2" stroke="#0f766e" stroke-width="1.1"/>
+  <circle cx="1273.2" cy="1017.7" r="6.5" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+  <line x1="1263.7" y1="1017.7" x2="1282.7" y2="1017.7" stroke="#0f766e" stroke-width="1.1"/>
+  <line x1="1273.2" y1="1008.2" x2="1273.2" y2="1027.2" stroke="#0f766e" stroke-width="1.1"/>
+  <text x="1224.4" y="1145.8" fill="#0f766e" font-size="11" font-weight="800" text-anchor="middle">T4 ↑</text>
+  <text x="1212.2" y="1313.55" fill="#0f766e" font-size="12" font-weight="800" text-anchor="middle">SOBE AO MASTRO</text>
+  <text x="1212.2" y="1337.95" fill="#115e59" font-size="11" text-anchor="middle" font-family="Consolas, monospace">(passa-cabo 10×10 · M3 ext.)</text>
+  <polyline points="440.55,388.18 440.55,396.72 774.22,396.72 774.22,627.3 809.6,627.3" fill="none" stroke="#dc2626" stroke-width="3.8" marker-end="url(#aRed)"/>
+  <polyline points="464.95,388.18 464.95,408.92 766.9,408.92 766.9,663.9 809.6,663.9" fill="none" stroke="#1e293b" stroke-width="3.0" marker-end="url(#aBlk)"/>
+  <rect x="516.8" y="386.96" width="48.8" height="20.74" fill="#fed7aa" stroke="#c2410c" stroke-width="1.8"/>
+  <text x="541.2" y="401.6" fill="#9a3412" font-size="8.5" font-weight="800" text-anchor="middle">F1 2A</text>
+  <line x1="626.6" y1="505.3" x2="626.6" y2="388.18" stroke="#ea580c" stroke-width="3.8" marker-end="url(#aOrg)"/>
+  <polyline points="666.25,388.18 666.25,415.02 785.2,415.02 785.2,724.9 809.6,724.9" fill="none" stroke="#ea580c" stroke-width="3.8" marker-end="url(#aOrg)"/>
+  <polyline points="651,505.3 651,468.7 792.52,468.7 792.52,761.5 809.6,761.5" fill="none" stroke="#1e293b" stroke-width="2.8" marker-end="url(#aBlk)"/>
+  <polyline points="1139,729.78 1215.25,729.78 1215.25,1109.2" fill="none" stroke="#dc2626" stroke-width="4.0" marker-end="url(#aRed)"/>
+  <polyline points="1139,750.52 1233.55,750.52 1233.55,1109.2" fill="none" stroke="#1e293b" stroke-width="3.2" marker-end="url(#aBlk)"/>
+  <polyline points="907.2,822.5 907.2,843.85 882.8,843.85" fill="none" stroke="#dc2626" stroke-width="3.8" marker-end="url(#aRed)"/>
+  <polyline points="937.7,822.5 937.7,853 962.1,853" fill="none" stroke="#1e293b" stroke-width="3.0" marker-end="url(#aBlk)"/>
+  <polyline points="1139,627.3 1193.9,627.3 1193.9,596.8" fill="none" stroke="#16a34a" stroke-width="3.4" marker-end="url(#aGrn)"/>
+  <polyline points="1139,651.7 1215.25,651.7 1215.25,596.8" fill="none" stroke="#64748b" stroke-width="2.8" marker-end="url(#aBlk)"/>
+  <line x1="1065.8" y1="467.48" x2="1181.7" y2="467.48" stroke="#eab308" stroke-width="2.6"/>
+  <line x1="1065.8" y1="478.46" x2="1181.7" y2="478.46" stroke="#78350f" stroke-width="2.6"/>
+  <line x1="1065.8" y1="489.44" x2="1181.7" y2="489.44" stroke="#2563eb" stroke-width="2.6" marker-end="url(#aBlu)"/>
+  <line x1="1065.8" y1="500.42" x2="1181.7" y2="500.42" stroke="#7e22ce" stroke-width="2.6" marker-end="url(#aPur)"/>
+  <rect x="1061.4" y="407.6" width="143" height="18.5" rx="4" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.5"/>
+  <text x="1132.9" y="420.76" fill="#581c87" font-size="11.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T7: I2C · C17–C20 ↑</text>
+  <rect x="1090.4" y="531.93" width="85" height="17.5" rx="4" fill="#e2e8f0" stroke="#334155" stroke-width="1.5"/>
+  <text x="1132.9" y="544.25" fill="#0f172a" font-size="10.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">Z1 (zip-tie)</text>
+  <rect x="1187.35" y="557.3" width="68" height="18" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="1221.35" y="570.04" fill="#14532d" font-size="11" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T6: LED ↑</text>
+  <rect x="1195.85" y="673.45" width="51" height="17.5" rx="4" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="1221.35" y="685.77" fill="#14532d" font-size="10.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C11/C12</text>
+  <rect x="1048.8" y="902.2" width="34" height="17.5" rx="4" fill="#e2e8f0" stroke="#334155" stroke-width="1.5"/>
+  <text x="1065.8" y="914.52" fill="#0f172a" font-size="10.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">Z2 →</text>
+  <rect x="1002.3" y="977.7" width="127" height="19" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="1065.8" y="991.28" fill="#14532d" font-size="12" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T3: S3-5V (7 mm)</text>
+  <rect x="987.8" y="1017.85" width="156" height="18" rx="4" fill="#ffffff" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="1065.8" y="1030.59" fill="#991b1b" font-size="11" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C09 (Verm) + C10 (Prt)</text>
+  <rect x="867.9" y="895.6" width="164" height="18.5" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="949.9" y="908.76" fill="#991b1b" font-size="11.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T5: CYD-5V ↑ (C07/C08)</text>
+  <rect x="702.6" y="855.95" width="92" height="18.5" rx="4" fill="#ffedd5" stroke="#c2410c" stroke-width="1.5"/>
+  <text x="748.6" y="869.11" fill="#7c2d12" font-size="11.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T1/T2 (8 mm)</text>
+  <rect x="707.1" y="896.1" width="83" height="17.5" rx="4" fill="#ffffff" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="748.6" y="908.42" fill="#9a3412" font-size="10.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C01–C06 · Z3</text>
+  <rect x="480.2" y="1078.7" width="475.8" height="268.4" fill="#f8fafc" stroke="#475569" stroke-width="2" rx="6"/>
+  <text x="718.1" y="1118.35" fill="#0f172a" font-size="15.5" font-weight="800" text-anchor="middle">CONVENÇÃO DAS TRILHAS 3D (v0.3)</text>
+  <rect x="504.6" y="1151.9" width="40" height="14" fill="url(#chWall)" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="556.45" y="1165.32" fill="#1e293b" font-size="13" font-weight="700">Mureta guia impressa em 3D (1.6 × 5.5 mm)</text>
+  <rect x="504.6" y="1191.55" width="40" height="14" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.5" stroke-dasharray="3,2"/>
+  <text x="556.45" y="1204.97" fill="#1e293b" font-size="13" font-weight="700">Alça p/ abraçadeira nylon — zip-tie (Z1, Z2, Z3)</text>
+  <line x1="504.6" y1="1234.25" x2="544.25" y2="1234.25" stroke="#dc2626" stroke-width="4"/>
+  <text x="556.45" y="1241.57" fill="#991b1b" font-size="13" font-weight="700">Cabos positivos 12V / 5.0V (Vermelho 22 AWG)</text>
+  <line x1="504.6" y1="1270.85" x2="544.25" y2="1270.85" stroke="#ea580c" stroke-width="4"/>
+  <text x="556.45" y="1278.17" fill="#9a3412" font-size="13" font-weight="700">Cabos bateria 6×AA 9.0V (Laranja 22 AWG)</text>
+  <line x1="504.6" y1="1307.45" x2="544.25" y2="1307.45" stroke="#7e22ce" stroke-width="3.5"/>
+  <text x="556.45" y="1314.77" fill="#581c87" font-size="13" font-weight="700">Barramento I2C 3.3V (separado p/ evitar ruído)</text>
+  <text x="803.5" y="1466" fill="#0f172a" font-size="15.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">X: 8 | 70 (6×AA) | 8 (T1/T2) | 54 (PWR) | 9 | 10 (T3) | 11 = 170.0 mm</text>
+  <text x="178" y="898.75" fill="#0f172a" font-size="16" font-weight="800" text-anchor="middle" font-family="Consolas, monospace" transform="rotate(-90 178 898.75)">BASE TOTAL: 175.0 mm (ALT. INTERNA 46.0 mm · Z=3..49)</text>
+  <text x="1485" y="898.75" fill="#334155" font-size="15" font-weight="700" text-anchor="middle" font-family="Consolas, monospace" transform="rotate(90 1485 898.75)">T3 (S3-5V): X=150.5..157.5 · Y=53..114 · T7 (I2C): Y=151.6..160</text>
+  <rect x="1654" y="168" width="1110" height="670" fill="#ffffff" stroke="#0f172a" stroke-width="2.5" filter="url(#sh)"/>
+  <rect x="1654" y="168" width="1110" height="56" fill="#1e3a8a"/>
+  <text x="1682" y="203" fill="#ffffff" font-size="20" font-weight="800">VISTA 02 — PAINEL INCLINADO 35° (INTERIOR — VISTO POR TRÁS)</text>
+  <text x="2736" y="202" fill="#bfdbfe" font-size="14" font-weight="700" text-anchor="end">PEÇA 02 · 164 × 76 mm</text>
+  <text x="2209" y="252" fill="#475569" font-size="14" font-weight="700" text-anchor="middle">⚠ VISTA TRASEIRA (ABERTA PARA SOLDAR/PLUGAR): PN532 à ESQUERDA · CYD 2.8&quot; à DIREITA</text>
+  <rect x="1750" y="278" width="918.4" height="425.6" fill="#eff6ff" stroke="#1e40af" stroke-width="3.5"/>
+  <rect x="1766.8" y="294.8" width="884.8" height="392" fill="#ffffff" stroke="#93c5fd" stroke-width="1.8"/>
+  <rect x="1825.6" y="378.8" width="249.2" height="235.2" fill="#fee2e2" stroke="#dc2626" stroke-width="2.8" rx="6"/>
+  <text x="1950.2" y="434.8" fill="#991b1b" font-size="19" font-weight="800" text-anchor="middle">PN532 V3 (RED)</text>
+  <text x="1950.2" y="462.8" fill="#7f1d1d" font-size="13.5" font-weight="700" text-anchor="middle" font-family="Consolas, monospace">End. I2C: 0x24 · 44.5×42</text>
+  <rect x="1839.6" y="482.4" width="221.2" height="61.6" rx="4" fill="#ffffff" stroke="#991b1b" stroke-width="1.8"/>
+  <text x="1950.2" y="506.48" fill="#991b1b" font-size="12.5" font-weight="800" text-anchor="middle">CHAVES DIP (MODO I2C):</text>
+  <text x="1950.2" y="531.12" fill="#15803d" font-size="12.8" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">CH1=1 (ON) · CH2=0 (OFF)</text>
+  <rect x="2007.6" y="555.2" width="61.6" height="53.2" fill="#fef9c3" stroke="#a16207" stroke-width="1.6"/>
+  <text x="2038.4" y="570.88" fill="#713f12" font-size="9" font-weight="800" text-anchor="middle">VCC</text>
+  <text x="2038.4" y="583.2" fill="#713f12" font-size="9" font-weight="800" text-anchor="middle">GND</text>
+  <text x="2038.4" y="595.52" fill="#713f12" font-size="9" font-weight="800" text-anchor="middle">SDA</text>
+  <text x="2038.4" y="606.16" fill="#713f12" font-size="9" font-weight="800" text-anchor="middle">SCL</text>
+  <text x="1950.2" y="630.8" fill="#b91c1c" font-size="11" font-weight="700" text-anchor="middle">⚠ Não cruzar fios sobre a antena!</text>
+  <circle cx="1950.2" cy="331.2" r="17" fill="#22c55e" stroke="#14532d" stroke-width="2.8"/>
+  <text x="1990.8" y="325.6" fill="#14532d" font-size="12.5" font-weight="800">LED 5mm: (+) longa = C11</text>
+  <text x="1990.8" y="342.4" fill="#334155" font-size="12" font-weight="700">(−) chanfro = C12 (GND)</text>
+  <rect x="2119.6" y="345.2" width="492.8" height="291.2" fill="#fef9c3" stroke="#ca8a04" stroke-width="2.8" rx="5"/>
+  <circle cx="2142" cy="367.6" r="6" fill="#fff" stroke="#a16207" stroke-width="2"/>
+  <line x1="2133" y1="367.6" x2="2151" y2="367.6" stroke="#a16207" stroke-width="1.1"/>
+  <line x1="2142" y1="358.6" x2="2142" y2="376.6" stroke="#a16207" stroke-width="1.1"/>
+  <circle cx="2590" cy="367.6" r="6" fill="#fff" stroke="#a16207" stroke-width="2"/>
+  <line x1="2581" y1="367.6" x2="2599" y2="367.6" stroke="#a16207" stroke-width="1.1"/>
+  <line x1="2590" y1="358.6" x2="2590" y2="376.6" stroke="#a16207" stroke-width="1.1"/>
+  <circle cx="2142" cy="614" r="6" fill="#fff" stroke="#a16207" stroke-width="2"/>
+  <line x1="2133" y1="614" x2="2151" y2="614" stroke="#a16207" stroke-width="1.1"/>
+  <line x1="2142" y1="605" x2="2142" y2="623" stroke="#a16207" stroke-width="1.1"/>
+  <circle cx="2590" cy="614" r="6" fill="#fff" stroke="#a16207" stroke-width="2"/>
+  <line x1="2581" y1="614" x2="2599" y2="614" stroke="#a16207" stroke-width="1.1"/>
+  <line x1="2590" y1="605" x2="2590" y2="623" stroke="#a16207" stroke-width="1.1"/>
+  <text x="2366" y="412.4" fill="#854d0e" font-size="21" font-weight="800" text-anchor="middle">ESP32-2432S028 (CYD 2.8&quot;)</text>
+  <text x="2366" y="440.4" fill="#713f12" font-size="13.5" font-weight="700" text-anchor="middle" font-family="Consolas, monospace">Verso da placa amarela · 88×52 mm (M3: 80×44)</text>
+  <text x="2366" y="465.6" fill="#a16207" font-size="12" font-weight="700" text-anchor="middle">TFT + Touch XPT2046 já são ligados na própria PCB!</text>
+  <rect x="2130.8" y="502" width="162.4" height="106.4" rx="4" fill="#f3e8ff" stroke="#7e22ce" stroke-width="2.2"/>
+  <text x="2212" y="524.4" fill="#581c87" font-size="13" font-weight="800" text-anchor="middle">CN1 (JST 4P)</text>
+  <text x="2212" y="546.8" fill="#6b21a8" font-size="11" font-weight="700" text-anchor="middle" font-family="Consolas, monospace">3V3 · GND</text>
+  <text x="2212" y="566.4" fill="#6b21a8" font-size="11" font-weight="700" text-anchor="middle" font-family="Consolas, monospace">IO27(SDA) IO22(SCL)</text>
+  <text x="2212" y="588.8" fill="#7e22ce" font-size="9.5" text-anchor="middle">Conferir serigrafia!</text>
+  <rect x="2377.2" y="502" width="179.2" height="106.4" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="2.2"/>
+  <text x="2466.8" y="524.4" fill="#991b1b" font-size="13" font-weight="800" text-anchor="middle">P1 (JST 4P · 5V)</text>
+  <text x="2466.8" y="549.6" fill="#b91c1c" font-size="11.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">VIN(5V) ← C07</text>
+  <text x="2466.8" y="570.88" fill="#1e293b" font-size="11.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">GND ← C08</text>
+  <text x="2466.8" y="591.6" fill="#64748b" font-size="9.5" text-anchor="middle">RX / TX livres</text>
+  <rect x="1772.4" y="362" width="39.2" height="22.4" fill="url(#chWall)" stroke="#0f172a"/>
+  <rect x="1772.4" y="485.2" width="39.2" height="22.4" fill="url(#chWall)" stroke="#0f172a"/>
+  <rect x="1918" y="644.8" width="56" height="22.4" fill="url(#chWall)" stroke="#0f172a"/>
+  <rect x="2063.6" y="644.8" width="56" height="22.4" fill="url(#chWall)" stroke="#0f172a"/>
+  <rect x="2130.8" y="661.6" width="56" height="22.4" fill="url(#chWall)" stroke="#0f172a"/>
+  <polyline points="1932,331.2 1792,331.2 1792,720.4" fill="none" stroke="#16a34a" stroke-width="3.5"/>
+  <polyline points="1932,340.72 1779.12,340.72 1779.12,720.4" fill="none" stroke="#64748b" stroke-width="2.8"/>
+  <rect x="1705.8" y="739.15" width="178" height="18.5" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="1794.8" y="752.31" fill="#14532d" font-size="11.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T6 ↓ C11/C12 (p/ R1/GND)</text>
+  <polyline points="2170,608.4 2170,653.2 2038.4,653.2 2038.4,608.4" fill="none" stroke="#7e22ce" stroke-width="4.2" stroke-dasharray="8,3"/>
+  <circle cx="2097.2" cy="653.2" r="10" fill="#7e22ce" stroke="#ffffff" stroke-width="2"/>
+  <line x1="2097.2" y1="653.2" x2="2097.2" y2="720.4" stroke="#7e22ce" stroke-width="4.2" stroke-dasharray="8,3" marker-end="url(#aPur)"/>
+  <rect x="1994.2" y="739.15" width="206" height="18.5" rx="4" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.5"/>
+  <text x="2097.2" y="752.31" fill="#581c87" font-size="11.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T7 ↓ C17–C20 (p/ RTC DS3231)</text>
+  <rect x="1919" y="669.65" width="110" height="17.5" rx="4" fill="#faf5ff" stroke="#7e22ce" stroke-width="1.5"/>
+  <text x="1974" y="681.97" fill="#581c87" font-size="10.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C13–C16 (&lt;15 cm)</text>
+  <line x1="2444.4" y1="720.4" x2="2444.4" y2="608.4" stroke="#dc2626" stroke-width="4" marker-end="url(#aRed)"/>
+  <line x1="2483.6" y1="720.4" x2="2483.6" y2="608.4" stroke="#1e293b" stroke-width="3.4" marker-end="url(#aBlk)"/>
+  <rect x="2371.5" y="739.15" width="185" height="18.5" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="2464" y="752.31" fill="#991b1b" font-size="11.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T5 ↑ C07 (5V) / C08 (GND)</text>
+  <text x="2209" y="812" fill="#1e293b" font-size="13.5" font-weight="700" text-anchor="middle">Ponto roxo ● = Derivação em Y (4 fios: 3V3 Amarelo · GND Marrom · SDA Azul · SCL Branco/Roxo)</text>
+  <rect x="2788" y="168" width="756" height="670" fill="#ffffff" stroke="#0f172a" stroke-width="2.5" filter="url(#sh)"/>
+  <rect x="2788" y="168" width="756" height="56" fill="#0f766e"/>
+  <text x="2814" y="203" fill="#ffffff" font-size="19.5" font-weight="800">VISTA 03 — BRAÇO &amp; S3 66×36×26 (T4)</text>
+  <text x="3518" y="202" fill="#99f6e4" font-size="13.5" font-weight="700" text-anchor="end">PEÇA 03 · CORTE X×Z</text>
+  <rect x="3300" y="340" width="96" height="400" fill="#ccfbf1" stroke="#0f766e" stroke-width="3"/>
+  <rect x="3326" y="362" width="44" height="378" fill="#ffffff" stroke="#0f766e" stroke-width="1.8" stroke-dasharray="5,3"/>
+  <rect x="3280" y="724" width="136" height="22" fill="#99f6e4" stroke="#0f766e" stroke-width="2.4"/>
+  <rect x="3070" y="340" width="230" height="72" fill="#ccfbf1" stroke="#0f766e" stroke-width="3"/>
+  <rect x="3070" y="362" width="256" height="30" fill="#ffffff" stroke="#0f766e" stroke-width="1.6" stroke-dasharray="5,3"/>
+  <rect x="2870" y="294" width="204" height="128" fill="#5eead4" fill-opacity="0.45" stroke="#0f766e" stroke-width="3.2"/>
+  <rect x="2886" y="310" width="172" height="94" fill="#ffffff" stroke="#0d9488" stroke-width="1.8"/>
+  <text x="2972" y="348" fill="#0f766e" font-size="17" font-weight="800" text-anchor="middle">ESP32-S3-CAM</text>
+  <text x="2972" y="370" fill="#115e59" font-size="13" font-weight="700" text-anchor="middle" font-family="Consolas, monospace">5V ← C09 · GND ← C10</text>
+  <text x="2972" y="390" fill="#475569" font-size="11.5" text-anchor="middle">Pinos de alimentação</text>
+  <rect x="2864" y="342" width="14" height="36" fill="#bae6fd" stroke="#0369a1" stroke-width="2"/>
+  <text x="2855" y="357" fill="#0369a1" font-size="11.5" font-weight="800" text-anchor="end">USB-C</text>
+  <text x="2855" y="372" fill="#0369a1" font-size="10.5" text-anchor="end">12×8</text>
+  <rect x="2946" y="422" width="52" height="18" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+  <text x="2972" y="460" fill="#dc2626" font-size="12.5" font-weight="800" text-anchor="middle">Lente OV2640 (Ø10 mm)</text>
+  <line x1="2972" y1="468" x2="2972" y2="718" stroke="#dc2626" stroke-width="2" stroke-dasharray="8,5"/>
+  <rect x="2896" y="724" width="152" height="18" fill="#cbd5e1" stroke="#0f172a" stroke-width="2"/>
+  <text x="2972" y="762" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle">BERÇO QR (145 mm abaixo)</text>
+  <polyline points="3340,775 3340,372 3058,372" fill="none" stroke="#dc2626" stroke-width="4.5" marker-end="url(#aRed)"/>
+  <polyline points="3356,775 3356,384 3058,384" fill="none" stroke="#1e293b" stroke-width="3.6" marker-end="url(#aBlk)"/>
+  <rect x="3298" y="550.25" width="100" height="19.5" rx="4" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="3348" y="564.25" fill="#115e59" font-size="12.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T4: 10×10 mm</text>
+  <rect x="3285.5" y="786.5" width="125" height="19" rx="4" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="3348" y="800.08" fill="#14532d" font-size="12" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">Vem de T3 (Base)</text>
+  <text x="3416" y="520" fill="#991b1b" font-size="13" font-weight="800">C09: S3_5V</text>
+  <text x="3416" y="538" fill="#1e293b" font-size="13" font-weight="800">C10: S3_GND</text>
+  <text x="3416" y="558" fill="#475569" font-size="12" font-family="Consolas, monospace">22 AWG · 36 cm</text>
+  <text x="3416" y="576" fill="#0f766e" font-size="11.5" font-weight="700">Apenas 2 fios!</text>
+  <rect x="2828" y="522" width="286" height="108" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="2.2" stroke-dasharray="6,3"/>
+  <text x="2971" y="554" fill="#0369a1" font-size="15.5" font-weight="800" text-anchor="middle">RF01: ESP-NOW (2.4 GHz)</text>
+  <text x="2971" y="578" fill="#0c4a6e" font-size="13" font-weight="700" text-anchor="middle">QR Code enviado SEM FIO (~5 ms)</text>
+  <text x="2971" y="599" fill="#0369a1" font-size="12" text-anchor="middle">direto para a CYD — não sobe nenhum</text>
+  <text x="2971" y="616" fill="#0369a1" font-size="12" text-anchor="middle">cabo de dados pelo mastro!</text>
+  <rect x="1654" y="864" width="1110" height="690" fill="#ffffff" stroke="#0f172a" stroke-width="2.5" filter="url(#sh)"/>
+  <rect x="1654" y="864" width="1110" height="56" fill="#991b1b"/>
+  <text x="1682" y="899" fill="#ffffff" font-size="20" font-weight="800">VISTA 04 — PLACA DE ENERGIA AMPLIADA (PERFBOARD 54 × 38 mm)</text>
+  <text x="2736" y="898" fill="#fecaca" font-size="14" font-weight="700" text-anchor="end">TRILHAS PCB P01–P07 · M3: 48×32</text>
+  <rect x="1760" y="968" width="896" height="510" rx="12" fill="#dcfce7" fill-opacity="0.45" stroke="#15803d" stroke-width="3.5"/>
+  <circle cx="1796" cy="1004" r="10" fill="#fff" stroke="#15803d" stroke-width="2"/>
+  <line x1="1783" y1="1004" x2="1809" y2="1004" stroke="#15803d" stroke-width="1.1"/>
+  <line x1="1796" y1="991" x2="1796" y2="1017" stroke="#15803d" stroke-width="1.1"/>
+  <circle cx="2620" cy="1004" r="10" fill="#fff" stroke="#15803d" stroke-width="2"/>
+  <line x1="2607" y1="1004" x2="2633" y2="1004" stroke="#15803d" stroke-width="1.1"/>
+  <line x1="2620" y1="991" x2="2620" y2="1017" stroke="#15803d" stroke-width="1.1"/>
+  <circle cx="1796" cy="1442" r="10" fill="#fff" stroke="#15803d" stroke-width="2"/>
+  <line x1="1783" y1="1442" x2="1809" y2="1442" stroke="#15803d" stroke-width="1.1"/>
+  <line x1="1796" y1="1429" x2="1796" y2="1455" stroke="#15803d" stroke-width="1.1"/>
+  <circle cx="2620" cy="1442" r="10" fill="#fff" stroke="#15803d" stroke-width="2"/>
+  <line x1="2607" y1="1442" x2="2633" y2="1442" stroke="#15803d" stroke-width="1.1"/>
+  <line x1="2620" y1="1429" x2="2620" y2="1455" stroke="#15803d" stroke-width="1.1"/>
+  <line x1="1680" y1="1064" x2="1816" y2="1064" stroke="#dc2626" stroke-width="5" marker-end="url(#aRed)"/>
+  <rect x="1676" y="1028.25" width="84" height="19.5" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="1718" y="1042.25" fill="#991b1b" font-size="12.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C02 (12V+)</text>
+  <line x1="1680" y1="1218" x2="1816" y2="1218" stroke="#ea580c" stroke-width="5" marker-end="url(#aOrg)"/>
+  <rect x="1676" y="1182.25" width="84" height="19.5" rx="4" fill="#ffedd5" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="1718" y="1196.25" fill="#9a3412" font-size="12.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C05 (BAT+)</text>
+  <line x1="1680" y1="1392" x2="2550" y2="1392" stroke="#1e293b" stroke-width="6"/>
+  <rect x="1673.5" y="1354.5" width="89" height="19" rx="4" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.5"/>
+  <text x="1718" y="1368.08" fill="#0f172a" font-size="12" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C03/C06 (−)</text>
+  <text x="2190" y="1420" fill="#0f172a" font-size="14" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">P07: BARRAMENTO GND COMUM (0V) — UNIR TODOS OS TERRAS!</text>
+  <circle cx="1836" cy="1064" r="8" fill="#dc2626"/>
+  <polyline points="1836,1064 1836,1004 1916,1004" fill="none" stroke="#16a34a" stroke-width="3.5"/>
+  <rect x="1916" y="986" width="118" height="36" rx="5" fill="#fef3c7" stroke="#b45309" stroke-width="2.2"/>
+  <text x="1975" y="1009" fill="#78350f" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">R1: 1 kΩ</text>
+  <line x1="2034" y1="1004" x2="2156" y2="1004" stroke="#16a34a" stroke-width="3.5" marker-end="url(#aGrn)"/>
+  <rect x="2153" y="994.5" width="142" height="19" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="2224" y="1008.08" fill="#14532d" font-size="12" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C11 → LED (+) [T6]</text>
+  <line x1="1836" y1="1064" x2="1890" y2="1064" stroke="#dc2626" stroke-width="4.5"/>
+  <rect x="1890" y="1038" width="128" height="52" rx="4" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+  <rect x="1994" y="1040" width="16" height="48" fill="#f8fafc"/>
+  <text x="1942" y="1061" fill="#ffffff" font-size="14" font-weight="800" text-anchor="middle">D1: SS34</text>
+  <text x="1942" y="1079" fill="#fca5a5" font-size="10.5" text-anchor="middle">ânodo → cátodo</text>
+  <text x="2002" y="1106" fill="#0f172a" font-size="10.5" font-weight="800" text-anchor="middle">FAIXA</text>
+  <line x1="1816" y1="1218" x2="1890" y2="1218" stroke="#ea580c" stroke-width="4.5"/>
+  <rect x="1890" y="1192" width="128" height="52" rx="4" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+  <rect x="1994" y="1194" width="16" height="48" fill="#f8fafc"/>
+  <text x="1942" y="1215" fill="#ffffff" font-size="14" font-weight="800" text-anchor="middle">D2: SS34</text>
+  <text x="1942" y="1233" fill="#fed7aa" font-size="10.5" text-anchor="middle">ânodo → cátodo</text>
+  <text x="2002" y="1260" fill="#0f172a" font-size="10.5" font-weight="800" text-anchor="middle">FAIXA</text>
+  <polyline points="2018,1064 2068,1064 2068,1218 2018,1218" fill="none" stroke="#dc2626" stroke-width="5"/>
+  <circle cx="2068" cy="1142" r="9" fill="#dc2626"/>
+  <rect x="2074" y="1108" width="84" height="20" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="2116" y="1122" fill="#991b1b" font-size="11.5" font-weight="800" text-anchor="middle">N_OR (P03)</text>
+  <line x1="2068" y1="1142" x2="2196" y2="1142" stroke="#dc2626" stroke-width="5"/>
+  <line x1="2132" y1="1142" x2="2132" y2="1220" stroke="#dc2626" stroke-width="3.5"/>
+  <circle cx="2132" cy="1264" r="44" fill="#1e40af" stroke="#0f172a" stroke-width="2.5"/>
+  <path d="M 2132 1308 A 44 44 0 0 1 2092 1282 L 2132 1264 Z" fill="#cbd5e1"/>
+  <text x="2132" y="1256" fill="#ffffff" font-size="12.5" font-weight="800" text-anchor="middle">C1</text>
+  <text x="2132" y="1272" fill="#dbeafe" font-size="10.5" font-weight="700" text-anchor="middle">1000µF/16V</text>
+  <text x="2148" y="1212" fill="#dc2626" font-size="15" font-weight="800">+</text>
+  <line x1="2132" y1="1308" x2="2132" y2="1392" stroke="#1e293b" stroke-width="3.5"/>
+  <text x="2148" y="1332" fill="#0f172a" font-size="16" font-weight="800">−</text>
+  <rect x="2196" y="1092" width="212" height="196" rx="8" fill="#166534" stroke="#0f172a" stroke-width="3"/>
+  <text x="2302" y="1116" fill="#ffffff" font-size="16" font-weight="800" text-anchor="middle">MP1584EN</text>
+  <text x="2302" y="1132" fill="#bbf7d0" font-size="11" font-weight="700" text-anchor="middle">BUCK DC-DC (3A)</text>
+  <circle cx="2216" cy="1142" r="9" fill="#facc15" stroke="#0f172a" stroke-width="1.5"/>
+  <text x="2232" y="1147" fill="#fef08a" font-size="11" font-weight="800">IN+</text>
+  <circle cx="2216" cy="1264" r="9" fill="#facc15" stroke="#0f172a" stroke-width="1.5"/>
+  <text x="2232" y="1269" fill="#e2e8f0" font-size="11" font-weight="800">IN−</text>
+  <circle cx="2388" cy="1142" r="9" fill="#facc15" stroke="#0f172a" stroke-width="1.5"/>
+  <text x="2372" y="1147" fill="#86efac" font-size="11" font-weight="800" text-anchor="end">OUT+</text>
+  <circle cx="2388" cy="1264" r="9" fill="#facc15" stroke="#0f172a" stroke-width="1.5"/>
+  <text x="2372" y="1269" fill="#e2e8f0" font-size="11" font-weight="800" text-anchor="end">OUT−</text>
+  <circle cx="2302" cy="1202" r="24" fill="#cbd5e1" stroke="#0f172a" stroke-width="2"/>
+  <line x1="2290" y1="1202" x2="2314" y2="1202" stroke="#0f172a" stroke-width="3.5"/>
+  <line x1="2302" y1="1190" x2="2302" y2="1214" stroke="#0f172a" stroke-width="3.5"/>
+  <text x="2302" y="1244" fill="#fef08a" font-size="11.5" font-weight="800" text-anchor="middle">AJUSTAR 5.00V!</text>
+  <line x1="2216" y1="1273" x2="2216" y2="1392" stroke="#1e293b" stroke-width="3.5"/>
+  <line x1="2388" y1="1273" x2="2388" y2="1392" stroke="#1e293b" stroke-width="3.5"/>
+  <line x1="2397" y1="1142" x2="2532" y2="1142" stroke="#16a34a" stroke-width="5"/>
+  <line x1="2458" y1="1142" x2="2458" y2="1226" stroke="#16a34a" stroke-width="3.2"/>
+  <circle cx="2458" cy="1262" r="34" fill="#1e40af" stroke="#0f172a" stroke-width="2.2"/>
+  <text x="2458" y="1257" fill="#ffffff" font-size="11.5" font-weight="800" text-anchor="middle">C2</text>
+  <text x="2458" y="1271" fill="#dbeafe" font-size="9.5" text-anchor="middle">470µF</text>
+  <line x1="2458" y1="1296" x2="2458" y2="1392" stroke="#1e293b" stroke-width="3.2"/>
+  <line x1="2504" y1="1142" x2="2504" y2="1246" stroke="#16a34a" stroke-width="2.2"/>
+  <rect x="2492" y="1246" width="24" height="32" rx="4" fill="#f59e0b" stroke="#78350f" stroke-width="1.8"/>
+  <text x="2504" y="1294" fill="#78350f" font-size="9.5" font-weight="800" text-anchor="middle">100n</text>
+  <line x1="2504" y1="1278" x2="2504" y2="1392" stroke="#1e293b" stroke-width="2.2"/>
+  <rect x="2532" y="1098" width="84" height="104" rx="5" fill="#1d4ed8" stroke="#0f172a" stroke-width="2.4"/>
+  <text x="2574" y="1120" fill="#ffffff" font-size="11.5" font-weight="800" text-anchor="middle">BORNE</text>
+  <circle cx="2574" cy="1144" r="11" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.5"/>
+  <circle cx="2574" cy="1178" r="11" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.5"/>
+  <line x1="2616" y1="1144" x2="2706" y2="1144" stroke="#dc2626" stroke-width="4" marker-end="url(#aRed)"/>
+  <line x1="2616" y1="1178" x2="2706" y2="1178" stroke="#dc2626" stroke-width="4" marker-end="url(#aRed)"/>
+  <rect x="2655.5" y="1108.75" width="69" height="18.5" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="2690" y="1121.91" fill="#991b1b" font-size="11.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C07 → CYD</text>
+  <rect x="2659" y="1194.75" width="62" height="18.5" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="2690" y="1207.91" fill="#991b1b" font-size="11.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C09 → S3</text>
+  <rect x="2532" y="1338" width="84" height="104" rx="5" fill="#334155" stroke="#0f172a" stroke-width="2.4"/>
+  <text x="2574" y="1360" fill="#ffffff" font-size="11.5" font-weight="800" text-anchor="middle">GND</text>
+  <circle cx="2574" cy="1384" r="11" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.5"/>
+  <circle cx="2574" cy="1418" r="11" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.5"/>
+  <line x1="2616" y1="1384" x2="2706" y2="1384" stroke="#1e293b" stroke-width="3.6" marker-end="url(#aBlk)"/>
+  <line x1="2616" y1="1418" x2="2706" y2="1418" stroke="#1e293b" stroke-width="3.6" marker-end="url(#aBlk)"/>
+  <rect x="2663.5" y="1349" width="53" height="18" rx="4" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.5"/>
+  <text x="2690" y="1361.74" fill="#0f172a" font-size="11" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C08/C12</text>
+  <rect x="2660" y="1435" width="60" height="18" rx="4" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.5"/>
+  <text x="2690" y="1447.74" fill="#0f172a" font-size="11" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C10 → S3</text>
+  <text x="2209" y="1520" fill="#b91c1c" font-size="15" font-weight="800" text-anchor="middle">⚠ TESTE OBRIGATÓRIO: Medir 5.00V ± 0.05V no BORNE antes de conectar C07 (CYD) e C09 (ESP32-S3)!</text>
+  <rect x="2788" y="864" width="756" height="690" fill="#ffffff" stroke="#0f172a" stroke-width="2.5" filter="url(#sh)"/>
+  <rect x="2788" y="864" width="756" height="56" fill="#334155"/>
+  <text x="2814" y="899" fill="#ffffff" font-size="19.5" font-weight="800">VISTA 05 — TAMPA TRASEIRA (PEÇA 04)</text>
+  <text x="3518" y="898" fill="#cbd5e1" font-size="13.5" font-weight="700" text-anchor="end">163 × 45 × 3 mm</text>
+  <text x="3166" y="960" fill="#0f172a" font-size="15" font-weight="800" text-anchor="middle">FACE EXTERNA (GRAVAÇÕES EM BAIXO-RELEVO NO 3D)</text>
+  <rect x="2832" y="982" width="668.3" height="184.5" rx="5" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+  <circle cx="2850.45" cy="1000.45" r="5" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>
+  <line x1="2842.45" y1="1000.45" x2="2858.45" y2="1000.45" stroke="#cbd5e1" stroke-width="1.1"/>
+  <line x1="2850.45" y1="992.45" x2="2850.45" y2="1008.45" stroke="#cbd5e1" stroke-width="1.1"/>
+  <circle cx="3481.85" cy="1000.45" r="5" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>
+  <line x1="3473.85" y1="1000.45" x2="3489.85" y2="1000.45" stroke="#cbd5e1" stroke-width="1.1"/>
+  <line x1="3481.85" y1="992.45" x2="3481.85" y2="1008.45" stroke="#cbd5e1" stroke-width="1.1"/>
+  <circle cx="2850.45" cy="1148.05" r="5" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>
+  <line x1="2842.45" y1="1148.05" x2="2858.45" y2="1148.05" stroke="#cbd5e1" stroke-width="1.1"/>
+  <line x1="2850.45" y1="1140.05" x2="2850.45" y2="1156.05" stroke="#cbd5e1" stroke-width="1.1"/>
+  <circle cx="3481.85" cy="1148.05" r="5" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>
+  <line x1="3473.85" y1="1148.05" x2="3489.85" y2="1148.05" stroke="#cbd5e1" stroke-width="1.1"/>
+  <line x1="3481.85" y1="1140.05" x2="3481.85" y2="1156.05" stroke="#cbd5e1" stroke-width="1.1"/>
+  <circle cx="2930.4" cy="1080.4" r="24.6" fill="#0f172a" stroke="#facc15" stroke-width="2.5"/>
+  <circle cx="2930.4" cy="1080.4" r="6" fill="#facc15"/>
+  <text x="2930.4" y="1029.15" fill="#f8fafc" font-size="13" font-weight="800" text-anchor="middle">12V P4</text>
+  <text x="2930.4" y="1133.7" fill="#fde68a" font-size="11" font-weight="700" text-anchor="middle" font-family="Consolas, monospace">C01/C03</text>
+  <rect x="3020.6" y="1053.75" width="79.95" height="53.3" fill="#b91c1c" stroke="#fecaca" stroke-width="2"/>
+  <text x="3060.58" y="1086.55" fill="#ffffff" font-size="12" font-weight="800" text-anchor="middle">I / O</text>
+  <text x="3060.58" y="1029.15" fill="#f8fafc" font-size="13" font-weight="800" text-anchor="middle">BAT 6xAA</text>
+  <text x="3060.58" y="1133.7" fill="#fed7aa" font-size="11" font-weight="700" text-anchor="middle" font-family="Consolas, monospace">C04/C05</text>
+  <rect x="3201" y="1025.05" width="16.4" height="98.4" rx="3" fill="#0f172a" stroke="#94a3b8" stroke-width="1.3"/>
+  <rect x="3242" y="1025.05" width="16.4" height="98.4" rx="3" fill="#0f172a" stroke="#94a3b8" stroke-width="1.3"/>
+  <rect x="3283" y="1025.05" width="16.4" height="98.4" rx="3" fill="#0f172a" stroke="#94a3b8" stroke-width="1.3"/>
+  <rect x="3324" y="1025.05" width="16.4" height="98.4" rx="3" fill="#0f172a" stroke="#94a3b8" stroke-width="1.3"/>
+  <rect x="3365" y="1025.05" width="16.4" height="98.4" rx="3" fill="#0f172a" stroke="#94a3b8" stroke-width="1.3"/>
+  <text x="3291.2" y="1010.7" fill="#cbd5e1" font-size="12" font-weight="800" text-anchor="middle">VENT</text>
+  <rect x="2832" y="1212" width="320" height="296" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+  <text x="2992" y="1244" fill="#854d0e" font-size="15.5" font-weight="800" text-anchor="middle">POLARIDADE JACK P4</text>
+  <circle cx="2992" cy="1332" r="52" fill="#e2e8f0" stroke="#0f172a" stroke-width="3.5"/>
+  <circle cx="2992" cy="1332" r="34" fill="#1e293b"/>
+  <circle cx="2992" cy="1332" r="12" fill="#facc15" stroke="#dc2626" stroke-width="2.5"/>
+  <text x="2992" y="1420" fill="#dc2626" font-size="13.5" font-weight="800" text-anchor="middle">● PINO CENTRAL (+) = C01</text>
+  <text x="2992" y="1444" fill="#1e293b" font-size="13.5" font-weight="800" text-anchor="middle">○ ANEL EXTERNO (−) = C03</text>
+  <text x="2992" y="1474" fill="#713f12" font-size="12" text-anchor="middle">5.5 × 2.1 mm · Confirmar c/</text>
+  <text x="2992" y="1492" fill="#713f12" font-size="12" text-anchor="middle">multímetro antes de soldar!</text>
+  <rect x="3180" y="1212" width="320" height="296" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="3340" y="1244" fill="#991b1b" font-size="15.5" font-weight="800" text-anchor="middle">CHAVE GANGORRA KCD1</text>
+  <rect x="3268" y="1282" width="144" height="72" rx="6" fill="#1e293b" stroke="#0f172a" stroke-width="2.5"/>
+  <rect x="3296" y="1354" width="18" height="36" fill="#facc15" stroke="#78350f" stroke-width="1.8"/>
+  <rect x="3366" y="1354" width="18" height="36" fill="#facc15" stroke="#78350f" stroke-width="1.8"/>
+  <text x="3305" y="1408" fill="#ea580c" font-size="12.5" font-weight="800" text-anchor="middle">T1: C04</text>
+  <text x="3375" y="1408" fill="#ea580c" font-size="12.5" font-weight="800" text-anchor="middle">T2: C05</text>
+  <text x="3340" y="1442" fill="#7f1d1d" font-size="12.5" font-weight="700" text-anchor="middle">Interrompe APENAS o (+)</text>
+  <text x="3340" y="1464" fill="#7f1d1d" font-size="12" text-anchor="middle">das 6× pilhas AA (C06 GND</text>
+  <text x="3340" y="1484" fill="#7f1d1d" font-size="12" text-anchor="middle">vai direto à Placa Energia)</text>
+  <rect x="56" y="1580" width="3488" height="888" fill="#ffffff" stroke="#0f172a" stroke-width="2.5" filter="url(#sh)"/>
+  <rect x="56" y="1580" width="3488" height="52" fill="#0f172a"/>
+  <text x="86" y="1613" fill="#ffffff" font-size="21" font-weight="800" letter-spacing="0.6">TABELA MESTRA COMPLETA DE CONEXÕES — TODOS OS 20 CABOS (C01 a C20)</text>
+  <text x="3516" y="1612" fill="#fde68a" font-size="15.5" font-weight="700" text-anchor="end">ETIQUETAR AS DUAS PONTAS DE CADA FIO COM FITA CREPE</text>
+  <rect x="78" y="1648" width="1710" height="40" fill="#991b1b"/>
+  <text x="96" y="1674" fill="#ffffff" font-size="16" font-weight="800">GRUPO A/B/C — CABOS DE POTÊNCIA E ALIMENTAÇÃO (C01 a C10 · 22 AWG)</text>
+  <rect x="78" y="1688" width="1710" height="36" fill="#e2e8f0"/>
+  <text x="94" y="1712" fill="#0f172a" font-size="13.5" font-weight="800">CÓD.</text>
+  <text x="166" y="1712" fill="#0f172a" font-size="13.5" font-weight="800">NOME DO CABO</text>
+  <text x="348" y="1712" fill="#0f172a" font-size="13.5" font-weight="800">COR</text>
+  <text x="490" y="1712" fill="#0f172a" font-size="13.5" font-weight="800">BITOLA</text>
+  <text x="590" y="1712" fill="#0f172a" font-size="13.5" font-weight="800">COMP.</text>
+  <text x="678" y="1712" fill="#0f172a" font-size="13.5" font-weight="800">ORIGEM (DE → PINO)</text>
+  <text x="1158" y="1712" fill="#0f172a" font-size="13.5" font-weight="800">DESTINO (PARA → PINO)</text>
+  <text x="1673" y="1712" fill="#0f172a" font-size="13.5" font-weight="800">TRILHA</text>
+  <rect x="78" y="1724" width="1710" height="58" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="90" y="1738" width="62" height="30" rx="5" fill="#dc2626"/>
+  <text x="121" y="1759" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C01</text>
+  <text x="166" y="1759" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">12V_IN+</text>
+  <circle cx="357" cy="1753" r="9" fill="#dc2626" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="374" y="1759" fill="#334155" font-size="14" font-weight="600">Vermelho</text>
+  <text x="490" y="1759" fill="#334155" font-size="14" font-family="Consolas, monospace">22 AWG</text>
+  <text x="590" y="1759" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">13 cm</text>
+  <text x="678" y="1759" fill="#1e293b" font-size="14.5" font-weight="600">Jack P4 → Pino Central (+)</text>
+  <text x="1158" y="1759" fill="#0f172a" font-size="14.5" font-weight="700">Fusível F1 (2A) → F1-IN</text>
+  <rect x="1670" y="1739" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="1716" y="1758" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T1</text>
+  <rect x="78" y="1782" width="1710" height="58" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="90" y="1796" width="62" height="30" rx="5" fill="#dc2626"/>
+  <text x="121" y="1817" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C02</text>
+  <text x="166" y="1817" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">12V_FUS+</text>
+  <circle cx="357" cy="1811" r="9" fill="#dc2626" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="374" y="1817" fill="#334155" font-size="14" font-weight="600">Vermelho</text>
+  <text x="490" y="1817" fill="#334155" font-size="14" font-family="Consolas, monospace">22 AWG</text>
+  <text x="590" y="1817" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">4 cm</text>
+  <text x="678" y="1817" fill="#1e293b" font-size="14.5" font-weight="600">Fusível F1 → F1-OUT</text>
+  <text x="1158" y="1817" fill="#0f172a" font-size="14.5" font-weight="700">Placa Energia → Nó N_12V (D1/R1)</text>
+  <rect x="1670" y="1797" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="1716" y="1816" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T1</text>
+  <rect x="78" y="1840" width="1710" height="58" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="90" y="1854" width="62" height="30" rx="5" fill="#1e293b"/>
+  <text x="121" y="1875" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C03</text>
+  <text x="166" y="1875" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">12V_GND</text>
+  <circle cx="357" cy="1869" r="9" fill="#1e293b" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="374" y="1875" fill="#334155" font-size="14" font-weight="600">Preto</text>
+  <text x="490" y="1875" fill="#334155" font-size="14" font-family="Consolas, monospace">22 AWG</text>
+  <text x="590" y="1875" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">13 cm</text>
+  <text x="678" y="1875" fill="#1e293b" font-size="14.5" font-weight="600">Jack P4 → Anel Externo (−)</text>
+  <text x="1158" y="1875" fill="#0f172a" font-size="14.5" font-weight="700">Placa Energia → Barramento GND</text>
+  <rect x="1670" y="1855" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="1716" y="1874" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T1</text>
+  <rect x="78" y="1898" width="1710" height="58" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="90" y="1912" width="62" height="30" rx="5" fill="#ea580c"/>
+  <text x="121" y="1933" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C04</text>
+  <text x="166" y="1933" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">BAT_SW1</text>
+  <circle cx="357" cy="1927" r="9" fill="#ea580c" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="374" y="1933" fill="#334155" font-size="14" font-weight="600">Laranja</text>
+  <text x="490" y="1933" fill="#334155" font-size="14" font-family="Consolas, monospace">22 AWG</text>
+  <text x="590" y="1933" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">8 cm</text>
+  <text x="678" y="1933" fill="#1e293b" font-size="14.5" font-weight="600">Suporte 6×AA → Vermelho (+9V)</text>
+  <text x="1158" y="1933" fill="#0f172a" font-size="14.5" font-weight="700">Chave KCD1 → Terminal 1 (COM)</text>
+  <rect x="1670" y="1913" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="1716" y="1932" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T2</text>
+  <rect x="78" y="1956" width="1710" height="58" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="90" y="1970" width="62" height="30" rx="5" fill="#ea580c"/>
+  <text x="121" y="1991" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C05</text>
+  <text x="166" y="1991" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">BAT_SW2</text>
+  <circle cx="357" cy="1985" r="9" fill="#ea580c" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="374" y="1991" fill="#334155" font-size="14" font-weight="600">Laranja</text>
+  <text x="490" y="1991" fill="#334155" font-size="14" font-family="Consolas, monospace">22 AWG</text>
+  <text x="590" y="1991" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">10 cm</text>
+  <text x="678" y="1991" fill="#1e293b" font-size="14.5" font-weight="600">Chave KCD1 → Terminal 2 (NO)</text>
+  <text x="1158" y="1991" fill="#0f172a" font-size="14.5" font-weight="700">Placa Energia → Ânodo D2 (SS34)</text>
+  <rect x="1670" y="1971" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="1716" y="1990" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T2</text>
+  <rect x="78" y="2014" width="1710" height="58" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="90" y="2028" width="62" height="30" rx="5" fill="#1e293b"/>
+  <text x="121" y="2049" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C06</text>
+  <text x="166" y="2049" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">BAT_GND</text>
+  <circle cx="357" cy="2043" r="9" fill="#1e293b" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="374" y="2049" fill="#334155" font-size="14" font-weight="600">Preto</text>
+  <text x="490" y="2049" fill="#334155" font-size="14" font-family="Consolas, monospace">22 AWG</text>
+  <text x="590" y="2049" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">13 cm</text>
+  <text x="678" y="2049" fill="#1e293b" font-size="14.5" font-weight="600">Suporte 6×AA → Preto (−)</text>
+  <text x="1158" y="2049" fill="#0f172a" font-size="14.5" font-weight="700">Placa Energia → Barramento GND</text>
+  <rect x="1670" y="2029" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="1716" y="2048" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T2</text>
+  <rect x="78" y="2072" width="1710" height="58" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="90" y="2086" width="62" height="30" rx="5" fill="#dc2626"/>
+  <text x="121" y="2107" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C07</text>
+  <text x="166" y="2107" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">CYD_5V</text>
+  <circle cx="357" cy="2101" r="9" fill="#dc2626" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="374" y="2107" fill="#334155" font-size="14" font-weight="600">Vermelho</text>
+  <text x="490" y="2107" fill="#334155" font-size="14" font-family="Consolas, monospace">22 AWG</text>
+  <text x="590" y="2107" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">12 cm</text>
+  <text x="678" y="2107" fill="#1e293b" font-size="14.5" font-weight="600">Placa Energia → Borne 5V_OUT</text>
+  <text x="1158" y="2107" fill="#0f172a" font-size="14.5" font-weight="700">ESP32 CYD → P1: VIN (5.0V)</text>
+  <rect x="1670" y="2087" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="1716" y="2106" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T5</text>
+  <rect x="78" y="2130" width="1710" height="58" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="90" y="2144" width="62" height="30" rx="5" fill="#1e293b"/>
+  <text x="121" y="2165" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C08</text>
+  <text x="166" y="2165" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">CYD_GND</text>
+  <circle cx="357" cy="2159" r="9" fill="#1e293b" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="374" y="2165" fill="#334155" font-size="14" font-weight="600">Preto</text>
+  <text x="490" y="2165" fill="#334155" font-size="14" font-family="Consolas, monospace">22 AWG</text>
+  <text x="590" y="2165" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">12 cm</text>
+  <text x="678" y="2165" fill="#1e293b" font-size="14.5" font-weight="600">Placa Energia → Borne GND</text>
+  <text x="1158" y="2165" fill="#0f172a" font-size="14.5" font-weight="700">ESP32 CYD → P1: GND</text>
+  <rect x="1670" y="2145" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="1716" y="2164" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T5</text>
+  <rect x="78" y="2188" width="1710" height="58" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="90" y="2202" width="62" height="30" rx="5" fill="#dc2626"/>
+  <text x="121" y="2223" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C09</text>
+  <text x="166" y="2223" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">S3_5V</text>
+  <circle cx="357" cy="2217" r="9" fill="#dc2626" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="374" y="2223" fill="#334155" font-size="14" font-weight="600">Vermelho</text>
+  <text x="490" y="2223" fill="#334155" font-size="14" font-family="Consolas, monospace">22 AWG</text>
+  <text x="590" y="2223" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">36 cm</text>
+  <text x="678" y="2223" fill="#1e293b" font-size="14.5" font-weight="600">Placa Energia → Borne 5V_OUT</text>
+  <text x="1158" y="2223" fill="#0f172a" font-size="14.5" font-weight="700">ESP32-S3-CAM → Pino 5V / VIN</text>
+  <rect x="1670" y="2203" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="1716" y="2222" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T3→T4</text>
+  <rect x="78" y="2246" width="1710" height="58" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="90" y="2260" width="62" height="30" rx="5" fill="#1e293b"/>
+  <text x="121" y="2281" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C10</text>
+  <text x="166" y="2281" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">S3_GND</text>
+  <circle cx="357" cy="2275" r="9" fill="#1e293b" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="374" y="2281" fill="#334155" font-size="14" font-weight="600">Preto</text>
+  <text x="490" y="2281" fill="#334155" font-size="14" font-family="Consolas, monospace">22 AWG</text>
+  <text x="590" y="2281" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">36 cm</text>
+  <text x="678" y="2281" fill="#1e293b" font-size="14.5" font-weight="600">Placa Energia → Borne GND</text>
+  <text x="1158" y="2281" fill="#0f172a" font-size="14.5" font-weight="700">ESP32-S3-CAM → Pino GND</text>
+  <rect x="1670" y="2261" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="1716" y="2280" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T3→T4</text>
+  <rect x="78" y="1648" width="1710" height="656" fill="none" stroke="#475569" stroke-width="1.8"/>
+  <rect x="1812" y="1648" width="1710" height="40" fill="#581c87"/>
+  <text x="1830" y="1674" fill="#ffffff" font-size="16" font-weight="800">GRUPO D/E — LED INDICADOR E BARRAMENTO I2C 3.3V (C11 a C20 · 24/26 AWG)</text>
+  <rect x="1812" y="1688" width="1710" height="36" fill="#e2e8f0"/>
+  <text x="1828" y="1712" fill="#0f172a" font-size="13.5" font-weight="800">CÓD.</text>
+  <text x="1900" y="1712" fill="#0f172a" font-size="13.5" font-weight="800">NOME DO CABO</text>
+  <text x="2082" y="1712" fill="#0f172a" font-size="13.5" font-weight="800">COR</text>
+  <text x="2224" y="1712" fill="#0f172a" font-size="13.5" font-weight="800">BITOLA</text>
+  <text x="2324" y="1712" fill="#0f172a" font-size="13.5" font-weight="800">COMP.</text>
+  <text x="2412" y="1712" fill="#0f172a" font-size="13.5" font-weight="800">ORIGEM (DE → PINO)</text>
+  <text x="2892" y="1712" fill="#0f172a" font-size="13.5" font-weight="800">DESTINO (PARA → PINO)</text>
+  <text x="3407" y="1712" fill="#0f172a" font-size="13.5" font-weight="800">TRILHA</text>
+  <rect x="1812" y="1724" width="1710" height="58" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="1824" y="1738" width="62" height="30" rx="5" fill="#16a34a"/>
+  <text x="1855" y="1759" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C11</text>
+  <text x="1900" y="1759" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">LED_12V+</text>
+  <circle cx="2091" cy="1753" r="9" fill="#16a34a" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="2108" y="1759" fill="#334155" font-size="14" font-weight="600">Verde</text>
+  <text x="2224" y="1759" fill="#334155" font-size="14" font-family="Consolas, monospace">24 AWG</text>
+  <text x="2324" y="1759" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">14 cm</text>
+  <text x="2412" y="1759" fill="#1e293b" font-size="14.5" font-weight="600">Placa Energia → Saída R1 (1 kΩ)</text>
+  <text x="2892" y="1759" fill="#0f172a" font-size="14.5" font-weight="700">LED Verde 5mm → Ânodo (+ longa)</text>
+  <rect x="3404" y="1739" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="3450" y="1758" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T6</text>
+  <rect x="1812" y="1782" width="1710" height="58" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="1824" y="1796" width="62" height="30" rx="5" fill="#64748b"/>
+  <text x="1855" y="1817" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C12</text>
+  <text x="1900" y="1817" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">LED_GND</text>
+  <circle cx="2091" cy="1811" r="9" fill="#64748b" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="2108" y="1817" fill="#334155" font-size="14" font-weight="600">Cinza/Prt</text>
+  <text x="2224" y="1817" fill="#334155" font-size="14" font-family="Consolas, monospace">24 AWG</text>
+  <text x="2324" y="1817" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">14 cm</text>
+  <text x="2412" y="1817" fill="#1e293b" font-size="14.5" font-weight="600">LED Verde 5mm → Cátodo (− chanfro)</text>
+  <text x="2892" y="1817" fill="#0f172a" font-size="14.5" font-weight="700">Placa Energia → Barramento GND</text>
+  <rect x="3404" y="1797" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="3450" y="1816" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T6</text>
+  <rect x="1812" y="1840" width="1710" height="58" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="1824" y="1854" width="62" height="30" rx="5" fill="#eab308"/>
+  <text x="1855" y="1875" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C13</text>
+  <text x="1900" y="1875" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">I2C_3V3_NFC</text>
+  <circle cx="2091" cy="1869" r="9" fill="#eab308" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="2108" y="1875" fill="#334155" font-size="14" font-weight="600">Amarelo</text>
+  <text x="2224" y="1875" fill="#334155" font-size="14" font-family="Consolas, monospace">26 AWG</text>
+  <text x="2324" y="1875" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">10 cm</text>
+  <text x="2412" y="1875" fill="#1e293b" font-size="14.5" font-weight="600">CYD CN1 → 3V3 (via nó Y)</text>
+  <text x="2892" y="1875" fill="#0f172a" font-size="14.5" font-weight="700">PN532 V3 (NFC) → VCC (3.3V)</text>
+  <rect x="3404" y="1855" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="3450" y="1874" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T7</text>
+  <rect x="1812" y="1898" width="1710" height="58" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="1824" y="1912" width="62" height="30" rx="5" fill="#78350f"/>
+  <text x="1855" y="1933" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C14</text>
+  <text x="1900" y="1933" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">I2C_GND_NFC</text>
+  <circle cx="2091" cy="1927" r="9" fill="#78350f" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="2108" y="1933" fill="#334155" font-size="14" font-weight="600">Marrom</text>
+  <text x="2224" y="1933" fill="#334155" font-size="14" font-family="Consolas, monospace">26 AWG</text>
+  <text x="2324" y="1933" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">10 cm</text>
+  <text x="2412" y="1933" fill="#1e293b" font-size="14.5" font-weight="600">CYD CN1 → GND (via nó Y)</text>
+  <text x="2892" y="1933" fill="#0f172a" font-size="14.5" font-weight="700">PN532 V3 (NFC) → GND</text>
+  <rect x="3404" y="1913" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="3450" y="1932" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T7</text>
+  <rect x="1812" y="1956" width="1710" height="58" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="1824" y="1970" width="62" height="30" rx="5" fill="#2563eb"/>
+  <text x="1855" y="1991" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C15</text>
+  <text x="1900" y="1991" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">I2C_SDA_NFC</text>
+  <circle cx="2091" cy="1985" r="9" fill="#2563eb" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="2108" y="1991" fill="#334155" font-size="14" font-weight="600">Azul</text>
+  <text x="2224" y="1991" fill="#334155" font-size="14" font-family="Consolas, monospace">26 AWG</text>
+  <text x="2324" y="1991" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">10 cm</text>
+  <text x="2412" y="1991" fill="#1e293b" font-size="14.5" font-weight="600">CYD CN1 → IO27 (via nó Y)</text>
+  <text x="2892" y="1991" fill="#0f172a" font-size="14.5" font-weight="700">PN532 V3 (NFC) → SDA / TXD</text>
+  <rect x="3404" y="1971" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="3450" y="1990" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T7</text>
+  <rect x="1812" y="2014" width="1710" height="58" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="1824" y="2028" width="62" height="30" rx="5" fill="#7e22ce"/>
+  <text x="1855" y="2049" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C16</text>
+  <text x="1900" y="2049" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">I2C_SCL_NFC</text>
+  <circle cx="2091" cy="2043" r="9" fill="#7e22ce" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="2108" y="2049" fill="#334155" font-size="14" font-weight="600">Roxo/Brc</text>
+  <text x="2224" y="2049" fill="#334155" font-size="14" font-family="Consolas, monospace">26 AWG</text>
+  <text x="2324" y="2049" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">10 cm</text>
+  <text x="2412" y="2049" fill="#1e293b" font-size="14.5" font-weight="600">CYD CN1 → IO22 (via nó Y)</text>
+  <text x="2892" y="2049" fill="#0f172a" font-size="14.5" font-weight="700">PN532 V3 (NFC) → SCL / RXD</text>
+  <rect x="3404" y="2029" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="3450" y="2048" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T7</text>
+  <rect x="1812" y="2072" width="1710" height="58" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="1824" y="2086" width="62" height="30" rx="5" fill="#eab308"/>
+  <text x="1855" y="2107" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C17</text>
+  <text x="1900" y="2107" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">I2C_3V3_RTC</text>
+  <circle cx="2091" cy="2101" r="9" fill="#eab308" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="2108" y="2107" fill="#334155" font-size="14" font-weight="600">Amarelo</text>
+  <text x="2224" y="2107" fill="#334155" font-size="14" font-family="Consolas, monospace">26 AWG</text>
+  <text x="2324" y="2107" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">13 cm</text>
+  <text x="2412" y="2107" fill="#1e293b" font-size="14.5" font-weight="600">CYD CN1 → 3V3 (via nó Y)</text>
+  <text x="2892" y="2107" fill="#0f172a" font-size="14.5" font-weight="700">RTC DS3231 → VCC (USAR 3.3V!)</text>
+  <rect x="3404" y="2087" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="3450" y="2106" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T7</text>
+  <rect x="1812" y="2130" width="1710" height="58" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="1824" y="2144" width="62" height="30" rx="5" fill="#78350f"/>
+  <text x="1855" y="2165" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C18</text>
+  <text x="1900" y="2165" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">I2C_GND_RTC</text>
+  <circle cx="2091" cy="2159" r="9" fill="#78350f" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="2108" y="2165" fill="#334155" font-size="14" font-weight="600">Marrom</text>
+  <text x="2224" y="2165" fill="#334155" font-size="14" font-family="Consolas, monospace">26 AWG</text>
+  <text x="2324" y="2165" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">13 cm</text>
+  <text x="2412" y="2165" fill="#1e293b" font-size="14.5" font-weight="600">CYD CN1 → GND (via nó Y)</text>
+  <text x="2892" y="2165" fill="#0f172a" font-size="14.5" font-weight="700">RTC DS3231 → GND</text>
+  <rect x="3404" y="2145" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="3450" y="2164" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T7</text>
+  <rect x="1812" y="2188" width="1710" height="58" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="1824" y="2202" width="62" height="30" rx="5" fill="#2563eb"/>
+  <text x="1855" y="2223" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C19</text>
+  <text x="1900" y="2223" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">I2C_SDA_RTC</text>
+  <circle cx="2091" cy="2217" r="9" fill="#2563eb" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="2108" y="2223" fill="#334155" font-size="14" font-weight="600">Azul</text>
+  <text x="2224" y="2223" fill="#334155" font-size="14" font-family="Consolas, monospace">26 AWG</text>
+  <text x="2324" y="2223" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">13 cm</text>
+  <text x="2412" y="2223" fill="#1e293b" font-size="14.5" font-weight="600">CYD CN1 → IO27 (via nó Y)</text>
+  <text x="2892" y="2223" fill="#0f172a" font-size="14.5" font-weight="700">RTC DS3231 → SDA</text>
+  <rect x="3404" y="2203" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="3450" y="2222" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T7</text>
+  <rect x="1812" y="2246" width="1710" height="58" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="1824" y="2260" width="62" height="30" rx="5" fill="#7e22ce"/>
+  <text x="1855" y="2281" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">C20</text>
+  <text x="1900" y="2281" fill="#0f172a" font-size="15" font-weight="800" font-family="Consolas, monospace">I2C_SCL_RTC</text>
+  <circle cx="2091" cy="2275" r="9" fill="#7e22ce" stroke="#0f172a" stroke-width="1.3"/>
+  <text x="2108" y="2281" fill="#334155" font-size="14" font-weight="600">Roxo/Brc</text>
+  <text x="2224" y="2281" fill="#334155" font-size="14" font-family="Consolas, monospace">26 AWG</text>
+  <text x="2324" y="2281" fill="#0f172a" font-size="14.5" font-weight="700" font-family="Consolas, monospace">13 cm</text>
+  <text x="2412" y="2281" fill="#1e293b" font-size="14.5" font-weight="600">CYD CN1 → IO22 (via nó Y)</text>
+  <text x="2892" y="2281" fill="#0f172a" font-size="14.5" font-weight="700">RTC DS3231 → SCL</text>
+  <rect x="3404" y="2261" width="92" height="28" rx="4" fill="#e2e8f0" stroke="#475569" stroke-width="1.3"/>
+  <text x="3450" y="2280" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle" font-family="Consolas, monospace">T7</text>
+  <rect x="1812" y="1648" width="1710" height="656" fill="none" stroke="#475569" stroke-width="1.8"/>
+  <rect x="78" y="2324" width="3444" height="122" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="108" y="2356" fill="#14532d" font-size="16.5" font-weight="800">RESUMO DA REVISÃO 3D v0.3 &amp; VERIFICAÇÃO FINAL ANTES DE LIGAR:</text>
+  <text x="108" y="2385" fill="#1e293b" font-size="15">• <tspan font-weight="700">Correções mecânicas v0.3:</tspan> (1) 6×AA em Y=90..154 (<tspan font-weight="700">18 mm livres</tspan> p/ P4/KCD1, rasgo 12×7 mm);  (2) S3_BOX ampliada <tspan font-weight="700">66×36×26 mm</tspan> + abas M3 externas (Y=24..72);  (3) Moldura M3 sólida (130×46) + corredor T1/T2 <tspan font-weight="700">8 mm</tspan>;  (4) Parafusos <tspan font-weight="700">M3×6 mm na CYD</tspan>.</text>
+  <text x="108" y="2410" fill="#1e293b" font-size="15">• <tspan font-weight="700">Gravações 3D em relevo/baixo-relevo (totem_dex0199.scad):</tspan> Base (<tspan font-family="Consolas">6xAA (C04-C06), PWR 5.0V, RTC I2C, T1/T2, T3:S3-5V (C09/10), T5:CYD-5V, T7:I2C, CANETA</tspan>) · Painel (<tspan font-family="Consolas">12V, CYD P1:5V CN1:I2C, T6, T7:I2C</tspan>) · Braço (<tspan font-family="Consolas">T4:C09/C10, USB</tspan>) · Tampa (<tspan font-family="Consolas">12V P4, BAT 6xAA, VENT</tspan>).</text>
+  <text x="108" y="2434" fill="#991b1b" font-size="14.2" font-weight="800">⚠ Segurança &amp; Multímetro:  [1] Continuidade GND (P07)   [2] Sem curto 5V↔GND   [3] Ajustar MP1584EN em 5.00V ± 0.05V SEM placas   [4] DIP PN532 (1/0)   [5] DESCONECTE 12V e DESLIGUE KCD1 antes de plugar USB-C!</text>
+</svg>

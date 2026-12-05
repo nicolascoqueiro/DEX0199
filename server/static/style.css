@@ -6,10 +6,6 @@
   --text: #f1f5f9;
   --muted: #94a3b8;
   --primary: #3b82f6;
-  --primary-h: #2563eb;
-  --ok: #22c55e;
-  --warn: #f59e0b;
-  --danger: #ef4444;
   --radius: 10px;
 }
 
@@ -114,7 +110,7 @@ h2 { font-size: 1.05rem; margin-bottom: 0.75rem; color: #cbd5e1; }
 }
 
 .filters { display: flex; gap: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap; }
-input[type="text"], input[type="number"], select, textarea {
+input[type="text"], input[type="number"], select {
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);

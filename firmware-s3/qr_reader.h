@@ -17,7 +17,6 @@ struct QrReadResult
   bool isNew = false;
   String payload = "";
   int version = 0;
-  int eccLevel = 0;
   unsigned long decodeMs = 0;
   String error = "";
 };

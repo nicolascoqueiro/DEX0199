@@ -4,6 +4,17 @@ __pycache__/
 *.db-wal
 *.db-shm
 server/dados/
+.venv/
+venv/
+build/
+*.bin
+*.elf
+*.scad~
+*.backup
+*.csg
+*.gcode
+*.bgcode
+*.3mf
 .vscode/
 .DS_Store
 Thumbs.db

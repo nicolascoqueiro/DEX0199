@@ -24,7 +24,6 @@ import socket
 import sqlite3
 import sys
 import tempfile
-import threading
 import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -36,7 +35,7 @@ sys.path.insert(0, AQUI)
 import servicos as S  # noqa: E402
 from db import Banco, agora, caminho_padrao_db  # noqa: E402
 
-VERSAO = "1.0.0"
+VERSAO = "2.1.0"
 DIR_STATIC = os.path.join(AQUI, "static")
 ARQ_CONFIG = os.path.join(AQUI, "config.json")
 
@@ -55,10 +54,10 @@ def carregar_config():
     if os.path.exists(ARQ_CONFIG):
         with open(ARQ_CONFIG, "r", encoding="utf-8") as f:
             cfg.update(json.load(f))
-    for chave in cfg:
+    for chave in list(cfg):
         env = os.environ.get("DEX_" + chave.upper())
         if env:
-            cfg[chave] = int(env) if isinstance(CONFIG_PADRAO[chave], int) else env
+            cfg[chave] = int(env) if isinstance(CONFIG_PADRAO.get(chave), int) else env
     return cfg
 
 
@@ -68,7 +67,6 @@ def carregar_config():
 # Niveis de acesso:
 #   publico     - sem autenticacao
 #   dispositivo - header X-Api-Key (ESP32)
-#   sessao      - X-Api-Key + X-Sessao (token devolvido no login do cracha)
 #   admin       - HTTP Basic (painel web)
 
 ROTAS = []
@@ -97,7 +95,7 @@ def _q(q, chave, padrao=None):
 @rota("GET", "/api/ping", "publico")
 def r_ping(h, conn, ctx, q, corpo, m):
     return {"ok": True, "servidor": "DEX0199", "versao": VERSAO, "hora": agora(), "epoch": int(time.time()),
-            "tz_offset_s": -time.altzone if time.localtime().tm_isdst > 0 else -time.timezone}
+            "tz_offset_s": S._tz_offset_s()}
 
 
 @rota("POST", "/api/dispositivos/heartbeat", "dispositivo")
@@ -111,7 +109,8 @@ def r_heartbeat(h, conn, ctx, q, corpo, m):
 def r_camera_leitura(h, conn, ctx, q, corpo, m):
     disp = corpo.get("dispositivo") or ctx.dispositivo or "camera"
     S.heartbeat(conn, disp, "camera", h.client_address[0])
-    return S.registrar_leitura(conn, disp, corpo.get("codigo"), corpo.get("origem", "qr"))
+    return S.registrar_leitura(conn, disp, corpo.get("codigo"), corpo.get("origem", "qr"),
+                               apenas_log=bool(corpo.get("apenas_log", False)))
 
 
 # ---- sincronizacao offline-first (CYD <-> servidor central) ----
@@ -127,106 +126,11 @@ def r_sync_lote(h, conn, ctx, q, corpo, m):
     return S.sync_lote(conn, disp, corpo.get("eventos", []))
 
 
-# ---- terminal (kiosk) ----
-
-@rota("GET", "/api/kiosk/ping", "dispositivo")
-def r_k_ping(h, conn, ctx, q, corpo, m):
-    return r_ping(h, conn, ctx, q, corpo, m)
-
-
-@rota("POST", "/api/kiosk/login", "dispositivo")
-def r_k_login(h, conn, ctx, q, corpo, m):
-    return S.login(conn, corpo.get("tag"), ctx.dispositivo)
-
+# ---- fila opcional p/ simulador web e fallback HTTP da camera ----
 
 @rota("GET", "/api/kiosk/leitura", "dispositivo")
 def r_k_leitura(h, conn, ctx, q, corpo, m):
     return S.proxima_leitura(conn)
-
-
-@rota("POST", "/api/kiosk/logout", "sessao")
-def r_k_logout(h, conn, ctx, q, corpo, m):
-    return S.logout(conn, ctx)
-
-
-@rota("GET", "/api/kiosk/sessao", "sessao")
-def r_k_sessao(h, conn, ctx, q, corpo, m):
-    u = ctx.usuario
-    return {"ok": True, "usuario": {"id": u["id"], "nome": u["nome"], "tipo": u["tipo"]},
-            "perfil": S.PERFIL[u["tipo"]], "aula": S.resumo_aula(conn, u)}
-
-
-@rota("GET", "/api/kiosk/itens", "sessao")
-def r_k_itens(h, conn, ctx, q, corpo, m):
-    return S.listar_itens_kiosk(conn, _int(q, "pagina", 0), _int(q, "tam", 5))
-
-
-@rota("GET", "/api/kiosk/tipos", "sessao")
-def r_k_tipos(h, conn, ctx, q, corpo, m):
-    return S.listar_tipos_kiosk(conn, _int(q, "pagina", 0), _int(q, "tam", 4))
-
-
-@rota("GET", "/api/kiosk/consulta", "sessao")
-def r_k_consulta(h, conn, ctx, q, corpo, m):
-    return S.consultar(conn, _q(q, "codigo", ""))
-
-
-@rota("POST", "/api/kiosk/cadastrar", "sessao")
-def r_k_cadastrar(h, conn, ctx, q, corpo, m):
-    return S.cadastrar_item(conn, ctx, codigo=corpo.get("codigo"), origem=corpo.get("origem"),
-                            tipo_id=corpo.get("tipo_id"))
-
-
-@rota("POST", "/api/kiosk/movimentar", "sessao")
-def r_k_movimentar(h, conn, ctx, q, corpo, m):
-    return S.movimentar(conn, ctx, corpo.get("codigo"), corpo.get("origem"), corpo.get("modalidade"),
-                        corpo.get("operacao", "auto"), corpo.get("quantidade"))
-
-
-@rota("POST", "/api/kiosk/ocorrencia", "sessao")
-def r_k_ocorrencia(h, conn, ctx, q, corpo, m):
-    return S.registrar_ocorrencia(conn, ctx, corpo.get("codigo"), corpo.get("origem"), corpo.get("tipo"),
-                                  corpo.get("quantidade", 1), corpo.get("descricao"))
-
-
-@rota("GET", "/api/kiosk/aula", "sessao")
-def r_k_aula(h, conn, ctx, q, corpo, m):
-    return S.obter_aula(conn, ctx)
-
-
-@rota("POST", "/api/kiosk/aula/iniciar", "sessao")
-def r_k_aula_iniciar(h, conn, ctx, q, corpo, m):
-    return S.iniciar_aula(conn, ctx)
-
-
-@rota("POST", "/api/kiosk/aula/autorizar", "sessao")
-def r_k_aula_autorizar(h, conn, ctx, q, corpo, m):
-    return S.autorizar_monitor(conn, ctx, corpo.get("tag"))
-
-
-@rota("POST", "/api/kiosk/aula/encerrar", "sessao")
-def r_k_aula_encerrar(h, conn, ctx, q, corpo, m):
-    return S.encerrar_aula(conn, ctx, corpo.get("decisao"), corpo.get("feedback"), corpo.get("comentario"))
-
-
-@rota("GET", "/api/kiosk/conferencia", "sessao")
-def r_k_conf(h, conn, ctx, q, corpo, m):
-    return S.status_conferencia(conn)
-
-
-@rota("POST", "/api/kiosk/conferencia/iniciar", "sessao")
-def r_k_conf_iniciar(h, conn, ctx, q, corpo, m):
-    return S.iniciar_conferencia(conn, ctx)
-
-
-@rota("POST", "/api/kiosk/conferencia/ler", "sessao")
-def r_k_conf_ler(h, conn, ctx, q, corpo, m):
-    return S.ler_conferencia(conn, ctx, corpo.get("codigo"), corpo.get("origem"))
-
-
-@rota("POST", "/api/kiosk/conferencia/encerrar", "sessao")
-def r_k_conf_encerrar(h, conn, ctx, q, corpo, m):
-    return S.encerrar_conferencia(conn, ctx)
 
 
 # ---- painel web (admin) ----
@@ -383,6 +287,7 @@ def ips_locais():
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "DEX0199/" + VERSAO
+    timeout = 15
 
     # silencia o polling do terminal no console
     def log_message(self, fmt, *args):
@@ -413,7 +318,7 @@ class Handler(BaseHTTPRequestHandler):
     def _cabecalhos_cors(self):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Api-Key, X-Sessao, X-Dispositivo, Authorization")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Api-Key, X-Dispositivo, Authorization")
 
     def _json(self, status, obj, ascii_only=False):
         if ascii_only:
@@ -463,23 +368,24 @@ class Handler(BaseHTTPRequestHandler):
         return (hmac.compare_digest(usuario, str(cfg["admin_usuario"]))
                 and hmac.compare_digest(senha, str(cfg["admin_senha"])))
 
-    def _api_key_ok(self, q):
-        chave = self.headers.get("X-Api-Key") or _q(q, "key", "")
-        return hmac.compare_digest(str(chave), str(self.server.cfg["api_key"]))
+    def _api_key_ok(self):
+        esperada = str(self.server.cfg.get("api_key") or "")
+        chave = self.headers.get("X-Api-Key") or ""
+        return bool(esperada) and hmac.compare_digest(str(chave), esperada)
 
     def _ler_corpo(self):
-        tamanho = int(self.headers.get("Content-Length") or 0)
+        try:
+            tamanho = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise S.ErroNegocio("Content-Length invalido", 400)
         if tamanho <= 0:
             return {}
         if tamanho > 1_000_000:
             raise S.ErroNegocio("Corpo da requisicao muito grande", 413)
         bruto = self.rfile.read(tamanho)
-        tipo = self.headers.get("Content-Type", "")
-        if "application/x-www-form-urlencoded" in tipo:
-            return {k: v[0] for k, v in parse_qs(bruto.decode("utf-8")).items()}
         try:
             dados = json.loads(bruto.decode("utf-8") or "{}")
-        except ValueError:
+        except (ValueError, UnicodeDecodeError):
             raise S.ErroNegocio("JSON invalido", 400)
         if not isinstance(dados, dict):
             raise S.ErroNegocio("JSON deve ser um objeto", 400)
@@ -493,7 +399,7 @@ class Handler(BaseHTTPRequestHandler):
         q = parse_qs(url.query)
         kiosk = (caminho.startswith("/api/kiosk") or caminho.startswith("/api/camera")
                  or caminho.startswith("/api/dispositivos") or caminho.startswith("/api/sync"))
-        self._silencioso = caminho in ("/api/kiosk/leitura", "/api/dispositivos/heartbeat", "/api/kiosk/ping")
+        self._silencioso = caminho in ("/api/kiosk/leitura", "/api/dispositivos/heartbeat")
 
         # arquivos estaticos do painel
         if metodo == "GET" and not caminho.startswith("/api/"):
@@ -522,19 +428,18 @@ class Handler(BaseHTTPRequestHandler):
                 continue
             conn = None
             try:
-                corpo = self._ler_corpo()
                 dispositivo = self.headers.get("X-Dispositivo") or None
                 if acesso == "admin" and not self._admin_ok():
                     return self._pedir_login()
-                if acesso in ("dispositivo", "sessao") and not self._api_key_ok(q):
+                if acesso == "dispositivo" and not self._api_key_ok():
                     return self._json(401, {"ok": False, "msg": "API key invalida"}, ascii_only=True)
+                corpo = self._ler_corpo()
                 conn = self.server.banco.conectar()
-                if dispositivo and acesso in ("dispositivo", "sessao"):
-                    S.heartbeat(conn, dispositivo, "kiosk" if caminho.startswith("/api/kiosk") else "outro",
-                                self.client_address[0])
+                if (dispositivo and acesso == "dispositivo"
+                        and caminho not in ("/api/dispositivos/heartbeat", "/api/camera/leitura", "/api/kiosk/leitura")):
+                    tipo_disp = "kiosk" if (caminho.startswith("/api/sync") or caminho.startswith("/api/kiosk")) else "outro"
+                    S.heartbeat(conn, dispositivo, tipo_disp, self.client_address[0])
                 ctx = S.Ctx(dispositivo=dispositivo)
-                if acesso == "sessao":
-                    ctx = S.autenticar(conn, self.headers.get("X-Sessao"), dispositivo)
                 resposta = fn(self, conn, ctx, q, corpo, m)
                 return self._json(200, resposta, ascii_only=kiosk)
             except S.ErroNegocio as e:
@@ -596,7 +501,7 @@ def main(argv=None):
     print(" Banco SQLite : %s%s" % (banco.caminho, "  (criado agora)" if criado else ""))
     print(" Painel web   : http://localhost:%d/  (usuario: %s)" % (args.porta, cfg["admin_usuario"]))
     for ip in ips_locais():
-        print(" Para as ESP32: SERVER_HOST \"%s\"  SERVER_PORT %d" % (ip, args.porta))
+        print(" Para as ESP32: #define SERVER_URL \"http://%s:%d\"" % (ip, args.porta))
     print(" API key      : %s" % cfg["api_key"])
     if cfg["admin_senha"] == "admin":
         print(" AVISO: troque a senha do painel em server/config.json (admin_senha).")

@@ -30,7 +30,9 @@
 #include "local_store.h"
 
 // ===== PINOS HARDWARE CYD (ESP32-2432S028) =====
-#define TFT_BL       21
+#ifndef TFT_BL
+  #define TFT_BL 21
+#endif
 
 // Touchscreen XPT2046 (SPI dedicado na CYD)
 #define XPT2046_IRQ  36
@@ -159,22 +161,7 @@ bool confAberta = false;
 int confTotal = 0;
 int confLidos = 0;
 int confEmp = 0;
-String confLidosLista = "|"; // "|DEX-0001|AA:BB:CC:DD|"
-
-// ===== PROTOTIPOS =====
-void desenharTelaLogin();
-void desenharTelaMenu();
-void desenharTelaEmprestimo();
-void desenharTelaQuantidade();
-void desenharTelaAula();
-void desenharTelaAutorizar();
-void desenharTelaDecisaoAula();
-void desenharTelaFeedback();
-void desenharTelaInventario();
-void desenharTelaCadTipo();
-void desenharTelaCadLer();
-void desenharTelaOcorrencia();
-void desenharTelaConferencia();
+String confLidosLista = "|"; // "|#1|DEX-0001|"
 
 // =====================================================================
 // CALLBACK ESP-NOW (RECEBE QR DIRETO DA ESP32-S3 + ENVIA ACK)
@@ -223,20 +210,28 @@ void ajustarCanalOfflineSeNecessario() {
   }
 }
 
+static bool ssidValido(const char* ssid) {
+  return ssid != nullptr && ssid[0] != '\0' && strcmp(ssid, "SEU_WIFI_AQUI") != 0;
+}
+
 bool conectarWifiComFallback(unsigned long timeoutMs) {
   if (WiFi.status() == WL_CONNECTED) return true;
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-  unsigned long t0 = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - t0 < timeoutMs) {
-    delay(200);
-  }
-  if (WiFi.status() == WL_CONNECTED) return true;
+  if (!ssidValido(WIFI_SSID) && !ssidValido(WIFI_SSID_2)) return false;
 
-  if (strlen(WIFI_SSID_2) > 0) {
+  if (ssidValido(WIFI_SSID)) {
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+    unsigned long t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - t0 < timeoutMs) {
+      delay(200);
+    }
+    if (WiFi.status() == WL_CONNECTED) return true;
+  }
+
+  if (ssidValido(WIFI_SSID_2)) {
     Serial.println("[WiFi] Tentando rede secundaria...");
     WiFi.disconnect(false);
     WiFi.begin(WIFI_SSID_2, WIFI_PASS_2);
-    t0 = millis();
+    unsigned long t0 = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - t0 < timeoutMs) {
       delay(200);
     }
@@ -349,19 +344,28 @@ int httpChamar(const char* metodo, const String& path, const String& corpoJson, 
     return -1;
   }
 
-  String url = String(SERVER_URL) + path;
+  String base = String(SERVER_URL);
+  while (base.endsWith("/")) base.remove(base.length() - 1);
+  String url = base + path;
+
   HTTPClient http;
-  WiFiClientSecure clientSec;
+  WiFiClientSecure* clientSec = nullptr;
   http.setTimeout(HTTP_TIMEOUT_MS);
 
   bool okBegin = false;
   if (url.startsWith("https://")) {
-    clientSec.setInsecure();
-    okBegin = http.begin(clientSec, url);
+    clientSec = new WiFiClientSecure();
+    if (!clientSec) {
+      servidorOK = false;
+      return -1;
+    }
+    clientSec->setInsecure();
+    okBegin = http.begin(*clientSec, url);
   } else {
     okBegin = http.begin(url);
   }
   if (!okBegin) {
+    delete clientSec;
     servidorOK = false;
     return -1;
   }
@@ -377,8 +381,9 @@ int httpChamar(const char* metodo, const String& path, const String& corpoJson, 
                  : http.POST(corpoJson.length() > 0 ? corpoJson : "{}");
   if (code > 0) respOut = http.getString();
   http.end();
+  delete clientSec;
 
-  servidorOK = (code > 0 && code < 500);
+  servidorOK = (code >= 200 && code < 300);
   return code;
 }
 
@@ -796,7 +801,6 @@ void desenharTelaFeedback() {
   tft.setCursor(10, 148);
   tft.print("1 = Muito ruim                  5 = Muito bom");
 
-  desenharBoxStatus(164, 24);
   desenharBotao(180, 194, 130, 38, COR_AZUL_ESC, "CANCELAR", 2);
 }
 
@@ -826,6 +830,7 @@ void desenharTelaInventario() {
       else if (est == "emprestado") { c = COR_AMARELO;  tag = "[EMPR] "; }
       else if (est == "manutencao") { c = COR_LARANJA;  tag = "[MANU] "; }
       else if (est == "perdido")    { c = COR_VERMELHO; tag = "[PERD] "; }
+      else if (est == "removido_pendente") { c = COR_LARANJA; tag = "[REMP] "; }
       tft.setCursor(10, y);
       tft.setTextColor(c, COR_FUNDO);
       tft.print(tag);
@@ -1012,13 +1017,35 @@ void realizarLoginLocal(const String& uid) {
   desenharTelaMenu();
 }
 
+void ajustarItensAulaLocal(int delta) {
+  JsonArray aulas = store.catalogo["aulas"].as<JsonArray>();
+  for (JsonObject a : aulas) {
+    if (!podeGerenciarAula || (a["docente_id"] | 0) == usuarioId) {
+      int cur = a["itens_abertos"] | 0;
+      a["itens_abertos"] = max(0, cur + delta);
+      break;
+    }
+  }
+}
+
+bool registrarFilaComAviso(const char* op, const JsonDocument& payload, const String& msgOk) {
+  if (store.enfileirarEvento(DEVICE_ID, op, usuarioTag, payload, rtc, rtcOK)) {
+    msgStatus = msgOk;
+    msgErro = false;
+    return true;
+  }
+  msgStatus = msgOk + " [ERRO: fila local!]";
+  msgErro = true;
+  return false;
+}
+
 void processarCodigo(const String& codigo, const String& origem) {
   renovarAtividade();
 
-  // Deduplicacao para leituras QR (ESP-NOW + HTTP)
+  // Deduplicacao para leituras QR (15s, alinhada a JANELA_LEITURA_S do servidor)
   if (origem == "qr") {
     unsigned long agora = millis();
-    if (codigo == ultimoQrProcessado && (agora - ultimoQrEm) < 2000) return;
+    if (codigo == ultimoQrProcessado && (agora - ultimoQrEm) < 15000UL) return;
     ultimoQrProcessado = codigo;
     ultimoQrEm = agora;
   }
@@ -1053,21 +1080,20 @@ void processarCodigo(const String& codigo, const String& origem) {
     payload["origem"] = origem;
     payload["modalidade"] = modoEmprestimo;
 
-    if (est == "emprestado") {
+    if (est == "emprestado" || est == "removido_pendente") {
+      String modAnt = it["mod"] | "";
+      bool eraPend = (est == "removido_pendente");
       payload["operacao"] = "devolver";
-      it["estado"] = "disponivel";
+      it["estado"] = eraPend ? "removido" : "disponivel";
       it["resp"] = "";
-      if (aulaAberta && aulaItensAbertos > 0) {
-        JsonArray aulas = store.catalogo["aulas"].as<JsonArray>();
-        if (aulas.size() > 0) {
-          int cur = aulas[0]["itens_abertos"] | 0;
-          aulas[0]["itens_abertos"] = max(0, cur - 1);
-        }
+      it["mod"] = "";
+      atualizarEstadoAulaLocal();
+      if (aulaAberta && aulaItensAbertos > 0 && modAnt != "casa") {
+        ajustarItensAulaLocal(-1);
       }
       store.salvarCatalogo();
-      store.enfileirarEvento(DEVICE_ID, "movimentar", usuarioTag, payload, rtc, rtcOK);
-      msgStatus = "DEVOLVIDO: " + rotulo;
-      msgErro = false;
+      registrarFilaComAviso("movimentar", payload,
+                            (eraPend ? "DEVOLVIDO (REMOVIDO): " : "DEVOLVIDO: ") + rotulo);
     } else if (est == "disponivel") {
       atualizarEstadoAulaLocal();
       if (modoEmprestimo == "bancada" && !aulaAberta) {
@@ -1087,17 +1113,14 @@ void processarCodigo(const String& codigo, const String& origem) {
       payload["operacao"] = "emprestar";
       it["estado"] = "emprestado";
       it["resp"] = usuarioNome;
+      it["mod"] = modoEmprestimo;
       if (modoEmprestimo == "bancada" && aulaAberta) {
-        JsonArray aulas = store.catalogo["aulas"].as<JsonArray>();
-        if (aulas.size() > 0) {
-          aulas[0]["itens_abertos"] = (aulas[0]["itens_abertos"] | 0) + 1;
-        }
+        ajustarItensAulaLocal(1);
       }
       store.salvarCatalogo();
-      store.enfileirarEvento(DEVICE_ID, "movimentar", usuarioTag, payload, rtc, rtcOK);
-      msgStatus = "EMPRESTADO (" + modoEmprestimo + "): " + rotulo;
-      if (!podeGerenciarAula && !monitorAutorizado) msgStatus += " [sem aut.]";
-      msgErro = false;
+      String m = "EMPRESTADO (" + modoEmprestimo + "): " + rotulo;
+      if (!podeGerenciarAula && !monitorAutorizado) m += " [sem aut.]";
+      registrarFilaComAviso("movimentar", payload, m);
     } else {
       msgStatus = rotulo + " esta " + est;
       msgErro = true;
@@ -1131,10 +1154,7 @@ void processarCodigo(const String& codigo, const String& origem) {
     payload["origem"] = origem;
     payload["tipo_id"] = tipoSelecionadoId;
     payload["rotulo"] = rotulo;
-    store.enfileirarEvento(DEVICE_ID, "cadastrar", usuarioTag, payload, rtc, rtcOK);
-
-    msgStatus = "Cadastrado: " + rotulo;
-    msgErro = false;
+    registrarFilaComAviso("cadastrar", payload, "Cadastrado: " + rotulo);
     desenharTelaCadLer();
   }
   else if (telaAtual == TELA_OCORRENCIA) {
@@ -1146,8 +1166,20 @@ void processarCodigo(const String& codigo, const String& origem) {
       return;
     }
     String est = it["estado"] | "disponivel";
+    if (est == "removido") {
+      msgStatus = "Item ja removido do inventario";
+      msgErro = true;
+      desenharTelaOcorrencia();
+      return;
+    }
     if (tipoOcorrencia == "encontrado" && est != "perdido") {
       msgStatus = "Item nao esta marcado como perdido";
+      msgErro = true;
+      desenharTelaOcorrencia();
+      return;
+    }
+    if ((tipoOcorrencia == "perdido" || tipoOcorrencia == "furto") && est == "perdido") {
+      msgStatus = "Item ja esta marcado como perdido";
       msgErro = true;
       desenharTelaOcorrencia();
       return;
@@ -1156,6 +1188,7 @@ void processarCodigo(const String& codigo, const String& origem) {
     else if (tipoOcorrencia == "perdido" || tipoOcorrencia == "furto") it["estado"] = "perdido";
     else if (tipoOcorrencia == "encontrado") it["estado"] = "disponivel";
     it["resp"] = "";
+    it["mod"] = "";
     store.salvarCatalogo();
 
     JsonDocument payload;
@@ -1163,10 +1196,8 @@ void processarCodigo(const String& codigo, const String& origem) {
     payload["origem"] = origem;
     payload["tipo"] = tipoOcorrencia;
     payload["quantidade"] = 1;
-    store.enfileirarEvento(DEVICE_ID, "ocorrencia", usuarioTag, payload, rtc, rtcOK);
-
-    msgStatus = "Ocorrencia " + tipoOcorrencia + ": " + String(it["rotulo"] | codigo);
-    msgErro = false;
+    registrarFilaComAviso("ocorrencia", payload,
+                          "Ocorrencia " + tipoOcorrencia + ": " + String(it["rotulo"] | codigo));
     desenharTelaOcorrencia();
   }
   else if (telaAtual == TELA_CONFERENCIA && confAberta) {
@@ -1177,22 +1208,36 @@ void processarCodigo(const String& codigo, const String& origem) {
       desenharTelaConferencia();
       return;
     }
+    String est = it["estado"] | "disponivel";
+    if (est == "perdido" || est == "removido") {
+      msgStatus = "Item fora da conferencia (" + est + ")";
+      msgErro = true;
+      desenharTelaConferencia();
+      return;
+    }
     String rotulo = it["rotulo"] | codigo;
-    String chave = "|" + rotulo + "|";
+    int itemId = it["id"] | 0;
+    String nfcKey = it["nfc"] | "";
+    String qrKey  = it["qr"]  | "";
+    String idUnico = (itemId > 0) ? ("#" + String(itemId))
+                   : (nfcKey.length() > 0 ? nfcKey : (qrKey.length() > 0 ? qrKey : codigo));
+    String chave = "|" + idUnico + "|";
     if (confLidosLista.indexOf(chave) >= 0) {
       msgStatus = "Ja lido: " + rotulo;
       msgErro = false;
       desenharTelaConferencia();
       return;
     }
-    confLidosLista += rotulo + "|";
+    confLidosLista += idUnico + "|";
     confLidos++;
+    if (est == "emprestado" || est == "removido_pendente") {
+      confEmp = max(0, confEmp - 1);
+    }
     JsonDocument payload;
     payload["codigo"] = codigo;
     payload["origem"] = origem;
-    store.enfileirarEvento(DEVICE_ID, "conferencia_ler", usuarioTag, payload, rtc, rtcOK);
-    msgStatus = "OK: " + rotulo + " (" + String(confLidos) + "/" + String(confTotal) + ")";
-    msgErro = false;
+    registrarFilaComAviso("conferencia_ler", payload,
+                          "OK: " + rotulo + " (" + String(confLidos) + "/" + String(confTotal) + ")");
     desenharTelaConferencia();
   }
   else if (telaAtual == TELA_INVENTARIO) {
@@ -1231,10 +1276,8 @@ void processarCodigo(const String& codigo, const String& origem) {
 
     JsonDocument payload;
     payload["tag"] = codigo;
-    store.enfileirarEvento(DEVICE_ID, "aula_autorizar", usuarioTag, payload, rtc, rtcOK);
-
-    msgStatus = String(mon["nome"] | "Monitor") + " autorizado!";
-    msgErro = false;
+    registrarFilaComAviso("aula_autorizar", payload,
+                          String(mon["nome"] | "Monitor") + " autorizado!");
     desenharTelaAutorizar();
   }
 }
@@ -1248,6 +1291,13 @@ void enviarMovimentacaoQuantidadeLocal(const char* operacao) {
   int disp = tq["disp"] | 0;
   int tot = tq["tot"] | 0;
   if (strcmp(operacao, "emprestar") == 0) {
+    atualizarEstadoAulaLocal();
+    if (modoEmprestimo == "casa" && !podeGerenciarAula && !monitorAutorizado) {
+      msgStatus = "Monitor precisa de autorizacao p/ CASA";
+      msgErro = true;
+      desenharTelaEmprestimo();
+      return;
+    }
     if (disp < qtdSel) {
       msgStatus = "So ha " + String(disp) + " disponiveis";
       msgErro = true;
@@ -1272,11 +1322,9 @@ void enviarMovimentacaoQuantidadeLocal(const char* operacao) {
   payload["modalidade"] = modoEmprestimo;
   payload["operacao"] = operacao;
   payload["quantidade"] = qtdSel;
-  store.enfileirarEvento(DEVICE_ID, "movimentar", usuarioTag, payload, rtc, rtcOK);
-
-  msgStatus = String(strcmp(operacao, "emprestar") == 0 ? "EMPRESTADO " : "DEVOLVIDO ") +
-              String(qtdSel) + "x " + qtdNome + " (" + String(tq["disp"] | 0) + "/" + String(tot) + ")";
-  msgErro = false;
+  String m = String(strcmp(operacao, "emprestar") == 0 ? "EMPRESTADO " : "DEVOLVIDO ") +
+             String(qtdSel) + "x " + qtdNome + " (" + String(tq["disp"] | 0) + "/" + String(tot) + ")";
+  registrarFilaComAviso("movimentar", payload, m);
   desenharTelaEmprestimo();
 }
 
@@ -1284,7 +1332,6 @@ void encerrarAulaLocal(int nota) {
   JsonDocument payload;
   payload["decisao"] = aulaDecisao;
   payload["feedback"] = nota;
-  store.enfileirarEvento(DEVICE_ID, "aula_encerrar", usuarioTag, payload, rtc, rtcOK);
 
   // Remove aula aberta do cache local
   JsonArray aulas = store.catalogo["aulas"].as<JsonArray>();
@@ -1296,8 +1343,7 @@ void encerrarAulaLocal(int nota) {
   }
   store.salvarCatalogo();
 
-  msgStatus = "Aula encerrada (nota " + String(nota) + "/5)";
-  msgErro = false;
+  registrarFilaComAviso("aula_encerrar", payload, "Aula encerrada (nota " + String(nota) + "/5)");
   desenharTelaAula();
 }
 
@@ -1411,9 +1457,7 @@ void processarToque() {
       store.salvarCatalogo();
 
       JsonDocument payload;
-      store.enfileirarEvento(DEVICE_ID, "aula_iniciar", usuarioTag, payload, rtc, rtcOK);
-      msgStatus = "Aula iniciada!";
-      msgErro = false;
+      registrarFilaComAviso("aula_iniciar", payload, "Aula iniciada!");
       desenharTelaAula();
     } else if (podeGerenciarAula && aulaAberta && dentro(x, y, 10, 114, 145, 40)) {
       msgStatus = "Aguardando cracha do monitor...";
@@ -1511,20 +1555,17 @@ void processarToque() {
         String e = it["estado"] | "";
         if (e != "perdido" && e != "removido") {
           confTotal++;
-          if (e == "emprestado") confEmp++;
+          if (e == "emprestado" || e == "removido_pendente") confEmp++;
         }
       }
       JsonDocument payload;
-      store.enfileirarEvento(DEVICE_ID, "conferencia_iniciar", usuarioTag, payload, rtc, rtcOK);
-      msgStatus = "Conferencia iniciada!";
-      msgErro = false;
+      registrarFilaComAviso("conferencia_iniciar", payload, "Conferencia iniciada!");
       desenharTelaConferencia();
     } else if (confAberta && dentro(x, y, 10, 194, 150, 38)) {
       confAberta = false;
       JsonDocument payload;
-      store.enfileirarEvento(DEVICE_ID, "conferencia_encerrar", usuarioTag, payload, rtc, rtcOK);
-      msgStatus = "Encerrada: " + String(confLidos) + "/" + String(confTotal) + " lidos";
-      msgErro = false;
+      registrarFilaComAviso("conferencia_encerrar", payload,
+                            "Encerrada: " + String(confLidos) + "/" + String(confTotal) + " lidos");
       desenharTelaConferencia();
     } else if (dentro(x, y, 170, 194, 140, 38)) {
       desenharTelaMenu();
@@ -1576,6 +1617,7 @@ void verificarEspNow() {
   }
 }
 
+#if ENABLE_WEB_SIMULATOR
 void verificarSimuladorWeb() {
   if (!servidorOK || !telaAceitaQR() || WiFi.status() != WL_CONNECTED) return;
   if (millis() - ultimoPollQR < POLL_QR_MS) return;
@@ -1593,6 +1635,7 @@ void verificarSimuladorWeb() {
     }
   }
 }
+#endif
 
 // =====================================================================
 // SETUP & LOOP
@@ -1612,7 +1655,19 @@ void setup() {
   tft.setCursor(12, 50);
   tft.print("Montando LittleFS, NFC, RTC e ESP-NOW...");
 
-  store.begin();
+  if (!store.begin()) {
+    tft.fillRoundRect(12, 80, 296, 60, 6, COR_VERMELHO);
+    tft.setTextColor(COR_BRANCO, COR_VERMELHO);
+    tft.setTextSize(2);
+    tft.setCursor(24, 92);
+    tft.print("ERRO NO LITTLEFS!");
+    tft.setTextSize(1);
+    tft.setCursor(24, 118);
+    tft.print("Verifique Partition Scheme: Huge APP.");
+    msgStatus = "ERRO: memoria local (LittleFS) indisponivel!";
+    msgErro = true;
+    delay(2500);
+  }
 
   touchSPI.begin(XPT2046_CLK, XPT2046_MISO, XPT2046_MOSI, XPT2046_CS);
   ts.begin(touchSPI);
@@ -1658,10 +1713,10 @@ void loop() {
   processarToque();
   verificarEspNow();
 
-  if (nfcOK && (agora - ultimoNFC >= NFC_COOLDOWN_MS)) {
+  if (nfcOK && (millis() - ultimoNFC >= NFC_COOLDOWN_MS)) {
     uint8_t uid[7];
     uint8_t uidLen = 0;
-    if (nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLen, 40)) {
+    if (nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &uidLen, 25)) {
       ultimoNFC = millis();
       String uidTxt = formatarUID(uid, uidLen);
       Serial.println("[NFC] Tag lida: " + uidTxt);
@@ -1673,15 +1728,16 @@ void loop() {
     }
   }
 
-  // 2. Expiracao local da sessao
-  if (telaAtual != TELA_LOGIN && (agora - inicioAtividade > sessaoTtlMs)) {
+  // 2. Expiracao local da sessao (usa millis() atual para evitar underflow apos toque/login)
+  if (telaAtual != TELA_LOGIN && (millis() - inicioAtividade > sessaoTtlMs)) {
     encerrarSessaoLocal("Sessao expirada por inatividade.");
   }
 
+  agora = millis();
   // 3. Reconexao Wi-Fi periodica (estaciona no canal 1 quando offline para ouvir a S3)
   if (WiFi.status() != WL_CONNECTED) {
     servidorOK = false;
-    if (agora - ultimoRetryWifi >= WIFI_RETRY_MS) {
+    if ((ssidValido(WIFI_SSID) || ssidValido(WIFI_SSID_2)) && (agora - ultimoRetryWifi >= WIFI_RETRY_MS)) {
       ultimoRetryWifi = agora;
       if (!conectarWifiComFallback(3500)) {
         ajustarCanalOfflineSeNecessario();
@@ -1709,6 +1765,8 @@ void loop() {
       ultimoHeartbeat = agora;
       enviarHeartbeat();
     }
+#if ENABLE_WEB_SIMULATOR
     verificarSimuladorWeb();
+#endif
   }
 }

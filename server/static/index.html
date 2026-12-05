@@ -59,8 +59,8 @@
             <div id="resumo-estoque"></div>
           </div>
           <div class="card">
-            <h2>Últimas Leituras (NFC / QR)</h2>
-            <p class="hint">Aproxime um crachá ou etiqueta nos leitores para ver o código aqui e copiar para o cadastro.</p>
+            <h2>Últimas Leituras (QR / Simulador)</h2>
+            <p class="hint">Mostra códigos QR enviados pela câmera (ESP32-S3) ou pelo simulador abaixo para consulta e cópia rápida.</p>
             <div id="resumo-leituras"></div>
           </div>
         </div>
@@ -91,6 +91,7 @@
             <option value="emprestado">Emprestado</option>
             <option value="manutencao">Manutenção</option>
             <option value="perdido">Perdido</option>
+            <option value="removido_pendente">Removido pendente</option>
             <option value="removido">Removido</option>
           </select>
         </div>
@@ -203,7 +204,7 @@
         <div class="grid-2">
           <div class="card">
             <h2>Parâmetros do Laboratório</h2>
-            <form id="form-config" onsubmit="salvarConfig(event)">
+            <form onsubmit="salvarConfig(event)">
               <div class="field">
                 <label>TTL da sessão no Kiosk (minutos)</label>
                 <input type="number" id="cfg-ttl-sessao" min="1" required>
@@ -225,7 +226,7 @@
             <div id="info-conexao" class="mono-box"></div>
             <h2 style="margin-top: 1.25rem;">Simular Leitura da Câmera (ESP32-S3)</h2>
             <p class="hint">Envia um código para a fila de leituras como se a câmera ESP32-S3 tivesse lido um QR Code. Útil para testar o CYD sem a câmera conectada.</p>
-            <form id="form-simular" onsubmit="simularLeitura(event)" class="inline-form">
+            <form onsubmit="simularLeitura(event)" class="inline-form">
               <input type="text" id="sim-codigo" placeholder="Ex: DEX-0001" required>
               <button class="btn btn-primary" type="submit">Enviar QR</button>
             </form>
@@ -236,7 +237,7 @@
   </div>
 
   <!-- MODAL GENÉRICO -->
-  <div id="modal-overlay" class="modal-overlay hidden" onclick="fecharModal(event)">
+  <div id="modal-overlay" class="modal-overlay hidden" onclick="fecharModal()">
     <div class="modal" onclick="event.stopPropagation()">
       <div class="modal-head">
         <h2 id="modal-titulo"></h2>
