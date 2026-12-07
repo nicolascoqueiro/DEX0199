@@ -4,15 +4,14 @@
  * Responsavel por:
  *  - Capturar frames em escala de cinza (QVGA 320x240) via esp_camera;
  *  - Decodificar QR Codes localmente usando o modulo QrReader (qr_reader.h/cpp + quirc);
- *  - Enviar cada codigo lido para o servidor local Python/SQLite:
- *      POST http://<SERVER_HOST>:<SERVER_PORT>/api/camera/leitura
+ *  - Persistir leituras em fila local (LittleFS) e sincronizar com o servidor
+ *    via HttpTransport (HTTPS com fallback para HTTP quando configurado);
  *  - Enviar heartbeat periodico para o painel web (/api/dispositivos/heartbeat);
  *  - Disponibilizar pagina de diagnostico em http://<IP_DA_S3>/ com preview
  *    em tempo real (/capture) e status ao vivo (/api/status).
  */
 
 #include <WiFi.h>
-#include <HTTPClient.h>
 #include <WebServer.h>
 #include <ArduinoJson.h>
 #include "esp_camera.h"
@@ -21,9 +20,15 @@
 #include "config.h"
 #include "camera_pins.h"
 #include "qr_reader.h"
+#include "sync_middleware.h"
+#include "ntp_time.h"
+#include "http_transport.h"
 
 WebServer web(80);
 static QrReader qrReader;
+static SyncMiddleware syncDB;
+static NtpTimeManager ntpTime;
+static HttpTransport transport;
 
 // Buffer intermediario em PSRAM/DRAM para copiar o frame e liberar a camera em <1ms
 static uint8_t *qrFrameBuf = nullptr;
@@ -36,9 +41,20 @@ static SemaphoreHandle_t camMutex = nullptr;
 
 // Estado compartilhado
 static bool cameraOK = false;
-static unsigned long ultimoEnvioStatus = 0;
 static unsigned long ultimoHeartbeat = 0;
 static unsigned long ultimoLogStatus = 0;
+
+// Adaptador passado ao SyncMiddleware
+static bool enviarParaServidorCallback(const String &path,
+                                       const String &jsonBody,
+                                       int &outHttpCode,
+                                       String &outResp)
+{
+  HttpPostResult r = transport.postJson(path, jsonBody);
+  outHttpCode = r.httpCode;
+  outResp = r.response;
+  return r.ok;
+}
 
 // =====================================================================
 // FEEDBACK VISUAL
@@ -60,59 +76,22 @@ void piscarLed(int vezes = 2, int ms = 80)
 // =====================================================================
 // COMUNICACAO COM O SERVIDOR LOCAL PYTHON
 // =====================================================================
-bool enviarLeituraServidor(const String &codigo)
+void taskSincronizacao(void *pvParameters)
 {
-  if (WiFi.status() != WL_CONNECTED)
+  (void)pvParameters;
+  for (;;)
   {
-    Serial.println("[HTTP] Wi-Fi desconectado, leitura nao enviada.");
-    return false;
+#if ENABLE_SERVER_SYNC
+    syncDB.processarFila();
+#endif
+    vTaskDelay(pdMS_TO_TICKS(100));
   }
-
-  HTTPClient http;
-  String url = String("http://") + SERVER_HOST + ":" + String(SERVER_PORT) + "/api/camera/leitura";
-  http.setTimeout(HTTP_TIMEOUT_MS);
-  if (!http.begin(url))
-    return false;
-
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("X-Api-Key", API_KEY);
-  http.addHeader("X-Dispositivo", DEVICE_ID);
-
-  JsonDocument payload;
-  payload["dispositivo"] = DEVICE_ID;
-  payload["codigo"] = codigo;
-  payload["origem"] = "qr";
-  String body;
-  serializeJson(payload, body);
-
-  int httpCode = http.POST(body);
-  String resp = (httpCode > 0) ? http.getString() : "";
-  http.end();
-
-  ultimoEnvioStatus = (httpCode > 0) ? (unsigned long)httpCode : 0;
-  if (httpCode == 200)
-  {
-    Serial.println("[SRV] Leitura aceita: " + codigo);
-    return true;
-  }
-  Serial.printf("[SRV] Falha HTTP %d: %s\n", httpCode, resp.c_str());
-  return false;
 }
 
 void enviarHeartbeat()
 {
   if (WiFi.status() != WL_CONNECTED)
     return;
-
-  HTTPClient http;
-  String url = String("http://") + SERVER_HOST + ":" + String(SERVER_PORT) + "/api/dispositivos/heartbeat";
-  http.setTimeout(HTTP_TIMEOUT_MS);
-  if (!http.begin(url))
-    return;
-
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("X-Api-Key", API_KEY);
-  http.addHeader("X-Dispositivo", DEVICE_ID);
 
   QrReaderStats st = qrReader.stats();
 
@@ -127,11 +106,11 @@ void enviarHeartbeat()
   info["qr_pronto"] = st.ready;
   info["lidos"] = st.codesDecoded;
   info["decode_ms"] = st.lastDecodeMs;
+
   String body;
   serializeJson(payload, body);
 
-  http.POST(body);
-  http.end();
+  transport.postJson("/api/dispositivos/heartbeat", body);
 }
 
 // =====================================================================
@@ -251,13 +230,14 @@ void processarFrameQR()
   if (res.valid && res.isNew)
   {
     Serial.printf("[QR] Lido (%lu ms, v%d): %s\n", res.decodeMs, res.version, res.payload.c_str());
-    if (enviarLeituraServidor(res.payload))
+    if (syncDB.registrarLeitura(res.payload, "qr"))
     {
-      piscarLed(2, 60);
+      // 2 piscadas se ja estiver online; 3 piscadas curtas se ficou guardado offline
+      piscarLed(WiFi.status() == WL_CONNECTED ? 2 : 3, 60);
     }
     else
     {
-      piscarLed(4, 40);
+      piscarLed(5, 40); // Erro critico ao gravar na Flash
     }
   }
   else if (res.found && !res.valid)
@@ -298,7 +278,7 @@ void configurarWebDiagnostico()
       "<div class='box'>"
     );
     html += "<b>Dispositivo:</b> " + String(DEVICE_ID) + "<br>";
-    html += "<b>Servidor:</b> http://" + String(SERVER_HOST) + ":" + String(SERVER_PORT) + "<br>";
+    html += "<b>Servidor:</b> " + String(SERVER_HOST) + " (HTTP:" + String(SERVER_PORT) + " / HTTPS:" + String(SERVER_HTTPS_PORT) + ")<br>";
     html += "<b>Camera:</b> <span id='st_cam'>--</span> | <b>Leitor QR:</b> <span id='st_qr'>--</span><br>";
     html += "<b>Frames QR:</b> <span id='st_frames'>0</span> | <b>Detectados:</b> <span id='st_det'>0</span> | <b>Decode:</b> <span id='st_ms'>0</span> ms<br>";
     html += "<b>Total lidos:</b> <span id='st_lidos'>0</span> | <b>Ultimo HTTP:</b> <span id='st_http'>0</span><br>";
@@ -370,6 +350,7 @@ void configurarWebDiagnostico()
   web.on("/api/status", HTTP_GET, []()
          {
     QrReaderStats st = qrReader.stats();
+    SyncStats sst = syncDB.stats();
     JsonDocument doc;
     doc["id"] = DEVICE_ID;
     doc["camera"] = cameraOK;
@@ -380,7 +361,18 @@ void configurarWebDiagnostico()
     doc["decode_ms"] = st.lastDecodeMs;
     doc["ultimo_qr"] = st.lastCode;
     doc["ultimo_erro"] = st.lastError;
-    doc["http_status"] = ultimoEnvioStatus;
+    doc["http_status"] = sst.lastHttpStatus;
+    doc["fila_pendente"] = sst.pendingCount;
+    doc["total_sincronizado"] = sst.totalSynced;
+    doc["sync_erro"] = sst.lastError;
+    NtpStatus nst = ntpTime.status();
+    doc["ntp_habilitado"] = nst.enabled;
+    doc["ntp_sincronizado"] = nst.timeSynced;
+    doc["ntp_servidor"] = nst.ntpServer;
+    doc["dns_servidor"] = nst.dnsServer;
+    doc["dns_fallback_usado"] = nst.fallbackDnsApplied;
+    doc["hora_iso"] = nst.isoTime;
+    doc["server_sync_habilitado"] = (ENABLE_SERVER_SYNC != 0);
     String out;
     serializeJson(doc, out);
     web.send(200, "application/json", out); });
@@ -407,11 +399,35 @@ void setup()
   digitalWrite(STATUS_LED_PIN, !STATUS_LED_ACTIVE);
 #endif
 
+  HttpTransportConfig tcfg;
+  tcfg.host = SERVER_HOST;
+  tcfg.httpPort = SERVER_PORT;
+  tcfg.httpsPort = SERVER_HTTPS_PORT;
+  tcfg.apiKey = API_KEY;
+  tcfg.deviceId = DEVICE_ID;
+  tcfg.timeoutMs = HTTP_TIMEOUT_MS;
+  tcfg.httpsFirst = (ENABLE_HTTPS_FIRST != 0);
+  tcfg.httpFallback = (ENABLE_HTTP_FALLBACK != 0);
+  tcfg.allowInsecureTls = (HTTPS_ALLOW_INSECURE != 0);
+  transport.begin(tcfg);
+
+  // Inicializa o banco local persistente (LittleFS) com o transporte configurado
+  syncDB.begin(enviarParaServidorCallback);
+
   camMutex = xSemaphoreCreateMutex();
   cameraOK = iniciarCamera();
 
   WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
+
+  ntpTime.begin(ENABLE_NTP != 0,
+                DEFAULT_NTP_SERVER,
+                NTP_TIMEZONE,
+                ENABLE_FALLBACK_DNS != 0,
+                DEFAULT_DNS_PRIMARY,
+                DEFAULT_DNS_SECONDARY);
+
   Serial.print("[WiFi] Conectando");
   unsigned long t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000)
@@ -432,18 +448,26 @@ void setup()
   }
   else
   {
-    Serial.println("[WiFi] Nao conectou no boot; tentara reconectar.");
+    Serial.println("[WiFi] Modo offline ativo; operacoes serao salvas na Flash.");
   }
 
-  // Task dedicada no core 0 com 24KB de stack para decodificacao QR (libera o core 1 para o servidor web)
+  // Core 0: decodificacao de QR Codes
   if (cameraOK && qrReader.isReady())
   {
     xTaskCreatePinnedToCore(taskLeitorQR, "qr_task", 24576, nullptr, 1, nullptr, 0);
   }
+
+  // Core 1: replicacao assincrona para o servidor externo
+#if ENABLE_SERVER_SYNC
+  xTaskCreatePinnedToCore(taskSincronizacao, "sync_task", 8192, nullptr, 1, nullptr, 1);
+#else
+  Serial.println("[SYNC] Replicacao para servidor externo desabilitada via #define.");
+#endif
 }
 
 void loop()
 {
+  ntpTime.update();
   if (WiFi.status() == WL_CONNECTED)
   {
     web.handleClient();
@@ -465,11 +489,12 @@ void loop()
   {
     ultimoLogStatus = millis();
     QrReaderStats st = qrReader.stats();
-    Serial.printf("[STATUS] WiFi=%s IP=%s CAM=%s QR=%s frames=%lu det=%lu lidos=%lu decode=%lums ultimo='%s' err='%s'\n",
+    Serial.printf("[STATUS] WiFi=%s IP=%s CAM=%s QR=%s fila=%u frames=%lu det=%lu lidos=%lu decode=%lums ultimo='%s' err='%s'\n",
                   WiFi.status() == WL_CONNECTED ? "OK" : "OFF",
                   WiFi.localIP().toString().c_str(),
                   cameraOK ? "OK" : "ERRO",
                   st.ready ? "OK" : "ERRO",
+                  syncDB.stats().pendingCount,
                   st.framesProcessed,
                   st.codesDetected,
                   st.codesDecoded,
