@@ -446,12 +446,17 @@ module peca_braco() {
             cube([COLLAR_INNER, COLLAR_INNER, COLLAR_Z1 - COLLAR_SEAT_Z1 + 1.0]);
     }
     // Chanfros 45 deg internos sob os batentes da janela USB-C (0 suportes em X=0)
-    translate([83.0, S3_CAV_Y0, S3_USB_Z0])
-        linear_extrude(height=S3_Z1 - S3_USB_Z0)
+    translate([83.0, S3_CAV_Y0, S3_CAV_Z0])
+        linear_extrude(height=S3_Z1 - S3_CAV_Z0)
             polygon([[0, 0], [8.0, 0], [8.0, 8.0]]);
-    translate([83.0, S3_CAV_Y1, S3_USB_Z0])
-        linear_extrude(height=S3_Z1 - S3_USB_Z0)
+    translate([83.0, S3_CAV_Y1, S3_CAV_Z0])
+        linear_extrude(height=S3_Z1 - S3_CAV_Z0)
             polygon([[0, 0], [8.0, -8.0], [8.0, 0]]);
+    // Chanfro inferior 45 deg abaixo da janela USB-C (Z=204..207, X=88..91, Y=22..44)
+    translate([88.0, S3_USB_Y1, S3_CAV_Z0])
+        rotate([90, 0, 0])
+            linear_extrude(height=S3_USB_Y1 - S3_USB_Y0)
+                polygon([[0, 0], [3.0, 0], [3.0, 3.0]]);
 }
 
 // ============================================================================

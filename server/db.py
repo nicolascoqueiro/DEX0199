@@ -21,9 +21,10 @@ from datetime import datetime
 RAIZ_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR_SCHEMA = os.path.join(RAIZ_REPO, "database", "schema")
 SEED_DEMO = os.path.join(RAIZ_REPO, "database", "seeds", "demo.sql")
+SEED_KIT_GE1 = os.path.join(RAIZ_REPO, "database", "seeds", "kit_ge1.sql")
 
 FORMATO_DATA = "%Y-%m-%d %H:%M:%S"
-SCHEMA_VERSION_ATUAL = 3
+SCHEMA_VERSION_ATUAL = 4
 
 _sp_counter = itertools.count(1)
 
@@ -85,8 +86,257 @@ def _executar_script_sem_transacao(conn, sql):
     conn.executescript(sql)
 
 
+def _add_coluna(conn, tabela, coluna, ddl):
+    if coluna not in _colunas(conn, tabela):
+        conn.execute("ALTER TABLE %s ADD COLUMN %s %s" % (tabela, coluna, ddl))
+
+
+_CHECK_GE = ("CHECK ({c} IS NULL OR {c} IN "
+             "('GE1','GE2','GE3','GE4','GE5','GE6','GE7','GE8','GE9'))")
+
+
+def _migrar_v4(conn):
+    """Passos idempotentes v1/v2/v3 -> v4 (executados dentro da transacao de migracao)."""
+    # escola: garante COLLATE NOCASE, CHECK(trim) e colunas v4
+    sql_esc = _sql_tabela(conn, "escola")
+    cols_esc = _colunas(conn, "escola")
+    if "COLLATE NOCASE" not in sql_esc or "tipo" not in cols_esc:
+        conn.execute("""
+            CREATE TABLE escola_v4 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                uuid TEXT UNIQUE NOT NULL,
+                nome TEXT NOT NULL CHECK (trim(nome) <> ''),
+                codigo TEXT UNIQUE NOT NULL COLLATE NOCASE CHECK (trim(codigo) <> ''),
+                sincronizado_em TEXT,
+                tipo TEXT NOT NULL DEFAULT 'escola'
+                    CHECK (tipo IN ('escola','universidade','laboratorio')),
+                regiao_administrativa TEXT,
+                codigo_inep TEXT
+            )
+        """)
+        tipo_expr = "tipo" if "tipo" in cols_esc else "CASE WHEN id = 1 AND codigo = 'LAB01' THEN 'laboratorio' ELSE 'escola' END"
+        ra_expr = "regiao_administrativa" if "regiao_administrativa" in cols_esc else "NULL"
+        inep_expr = "codigo_inep" if "codigo_inep" in cols_esc else "NULL"
+        conn.execute(f"""
+            INSERT INTO escola_v4 (id, uuid, nome, codigo, sincronizado_em, tipo, regiao_administrativa, codigo_inep)
+            SELECT id, uuid, nome, codigo, sincronizado_em, {tipo_expr}, {ra_expr}, {inep_expr}
+            FROM escola
+        """)
+        conn.execute("DROP TABLE escola")
+        conn.execute("ALTER TABLE escola_v4 RENAME TO escola")
+    else:
+        _add_coluna(conn, "escola", "regiao_administrativa", "TEXT")
+        _add_coluna(conn, "escola", "codigo_inep", "TEXT")
+        conn.execute("UPDATE escola SET tipo = 'laboratorio' WHERE id = 1 AND codigo = 'LAB01'")
+
+    # item_tipo: adiciona colunas v4 e troca codigo UNIQUE global por UNIQUE(escola_id, codigo)
+    sql_tipo = _sql_tabela(conn, "item_tipo")
+    cols_tipo = _colunas(conn, "item_tipo")
+    if "grupo_ge" not in cols_tipo or "UNIQUE (escola_id, codigo)" not in sql_tipo:
+        conn.execute("""
+            CREATE TABLE item_tipo_v4 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                uuid TEXT UNIQUE NOT NULL,
+                nome TEXT NOT NULL CHECK (trim(nome) <> ''),
+                codigo TEXT COLLATE NOCASE CHECK (codigo IS NULL OR trim(codigo) <> ''),
+                controla_quantidade INTEGER NOT NULL DEFAULT 0 CHECK (controla_quantidade IN (0,1)),
+                permite_casa INTEGER NOT NULL DEFAULT 1 CHECK (permite_casa IN (0,1)),
+                qntd_total INTEGER NOT NULL DEFAULT 0 CHECK (qntd_total >= 0),
+                qntd_disponivel INTEGER NOT NULL DEFAULT 0 CHECK (qntd_disponivel >= 0),
+                ativo INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0,1)),
+                escola_id INTEGER NOT NULL DEFAULT 1 REFERENCES escola(id),
+                atualizado_em TEXT NOT NULL,
+                grupo_ge TEXT CHECK (grupo_ge IS NULL OR grupo_ge IN
+                    ('GE1','GE2','GE3','GE4','GE5','GE6','GE7','GE8','GE9')),
+                natureza TEXT NOT NULL DEFAULT 'permanente'
+                    CHECK (natureza IN ('permanente','consumivel','kit')),
+                especificacao TEXT,
+                url_referencia TEXT,
+                valor_unitario_centavos INTEGER CHECK (valor_unitario_centavos IS NULL OR valor_unitario_centavos >= 0),
+                UNIQUE (escola_id, codigo),
+                CHECK (qntd_disponivel <= qntd_total),
+                CHECK (controla_quantidade = 0 OR (codigo IS NOT NULL AND trim(codigo) <> ''))
+            )
+        """)
+        ge_expr = "grupo_ge" if "grupo_ge" in cols_tipo else "NULL"
+        nat_expr = ("natureza" if "natureza" in cols_tipo
+                    else "CASE WHEN controla_quantidade = 1 THEN 'consumivel' ELSE 'permanente' END")
+        esp_expr = "especificacao" if "especificacao" in cols_tipo else "NULL"
+        url_expr = "url_referencia" if "url_referencia" in cols_tipo else "NULL"
+        val_expr = "valor_unitario_centavos" if "valor_unitario_centavos" in cols_tipo else "NULL"
+        conn.execute(f"""
+            INSERT INTO item_tipo_v4 (
+                id, uuid, nome, codigo, controla_quantidade, permite_casa,
+                qntd_total, qntd_disponivel, ativo, escola_id, atualizado_em,
+                grupo_ge, natureza, especificacao, url_referencia, valor_unitario_centavos
+            )
+            SELECT
+                id, uuid, nome, codigo, controla_quantidade, permite_casa,
+                qntd_total, qntd_disponivel, ativo, escola_id, atualizado_em,
+                {ge_expr}, {nat_expr}, {esp_expr}, {url_expr}, {val_expr}
+            FROM item_tipo
+        """)
+        conn.execute("DROP TABLE item_tipo")
+        conn.execute("ALTER TABLE item_tipo_v4 RENAME TO item_tipo")
+
+    # item_fisico: garante COLLATE NOCASE, CHECK(trim) e colunas v4 (patrimonio + container_id)
+    sql_fis = _sql_tabela(conn, "item_fisico")
+    cols_fis = _colunas(conn, "item_fisico")
+    if "COLLATE NOCASE" not in sql_fis:
+        conn.execute("""
+            CREATE TABLE item_fisico_v4 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                uuid TEXT UNIQUE NOT NULL,
+                item_tipo_id INTEGER NOT NULL REFERENCES item_tipo(id),
+                rotulo TEXT NOT NULL CHECK (trim(rotulo) <> ''),
+                tag_nfc TEXT UNIQUE COLLATE NOCASE CHECK (tag_nfc IS NULL OR trim(tag_nfc) <> ''),
+                qr_code TEXT UNIQUE COLLATE NOCASE CHECK (qr_code IS NULL OR trim(qr_code) <> ''),
+                estado TEXT NOT NULL DEFAULT 'disponivel'
+                    CHECK (estado IN ('disponivel','emprestado','manutencao','perdido','removido','removido_pendente')),
+                observacao TEXT,
+                escola_id INTEGER NOT NULL DEFAULT 1 REFERENCES escola(id),
+                criado_em TEXT NOT NULL,
+                atualizado_em TEXT NOT NULL,
+                numero_patrimonio TEXT UNIQUE COLLATE NOCASE
+                    CHECK (numero_patrimonio IS NULL OR trim(numero_patrimonio) <> ''),
+                container_id INTEGER REFERENCES item_fisico(id),
+                CHECK (tag_nfc IS NOT NULL OR qr_code IS NOT NULL),
+                CHECK (container_id IS NULL OR container_id <> id)
+            )
+        """)
+        pat_expr = "numero_patrimonio" if "numero_patrimonio" in cols_fis else "NULL"
+        cont_expr = "container_id" if "container_id" in cols_fis else "NULL"
+        conn.execute(f"""
+            INSERT INTO item_fisico_v4 (
+                id, uuid, item_tipo_id, rotulo, tag_nfc, qr_code, estado, observacao,
+                escola_id, criado_em, atualizado_em, numero_patrimonio, container_id
+            )
+            SELECT
+                id, uuid, item_tipo_id, rotulo, tag_nfc, qr_code, estado, observacao,
+                escola_id, criado_em, atualizado_em, {pat_expr}, {cont_expr}
+            FROM item_fisico
+        """)
+        conn.execute("DROP TABLE item_fisico")
+        conn.execute("ALTER TABLE item_fisico_v4 RENAME TO item_fisico")
+    else:
+        _add_coluna(conn, "item_fisico", "numero_patrimonio",
+                    "TEXT COLLATE NOCASE CHECK (numero_patrimonio IS NULL OR trim(numero_patrimonio) <> '')")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_item_fisico_patrimonio ON item_fisico(numero_patrimonio)")
+        _add_coluna(conn, "item_fisico", "container_id",
+                    "INTEGER REFERENCES item_fisico(id) CHECK (container_id IS NULL OR container_id <> id)")
+
+    # usuario: garante COLLATE NOCASE, CHECK(trim) e coluna rede
+    sql_usr = _sql_tabela(conn, "usuario")
+    cols_usr = _colunas(conn, "usuario")
+    if "COLLATE NOCASE" not in sql_usr:
+        conn.execute("""
+            CREATE TABLE usuario_v4 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                uuid TEXT UNIQUE NOT NULL,
+                nome TEXT NOT NULL CHECK (trim(nome) <> ''),
+                tipo TEXT NOT NULL CHECK (tipo IN ('docente','monitor','admin')),
+                tag_nfc TEXT UNIQUE NOT NULL COLLATE NOCASE CHECK (trim(tag_nfc) <> ''),
+                ativo INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0,1)),
+                escola_id INTEGER NOT NULL DEFAULT 1 REFERENCES escola(id),
+                criado_em TEXT NOT NULL,
+                rede INTEGER NOT NULL DEFAULT 0 CHECK (rede IN (0,1))
+            )
+        """)
+        rede_expr = "rede" if "rede" in cols_usr else "0"
+        conn.execute(f"""
+            INSERT INTO usuario_v4 (id, uuid, nome, tipo, tag_nfc, ativo, escola_id, criado_em, rede)
+            SELECT id, uuid, nome, tipo, tag_nfc, ativo, escola_id, criado_em, {rede_expr}
+            FROM usuario
+        """)
+        conn.execute("DROP TABLE usuario")
+        conn.execute("ALTER TABLE usuario_v4 RENAME TO usuario")
+    else:
+        _add_coluna(conn, "usuario", "rede", "INTEGER NOT NULL DEFAULT 0 CHECK (rede IN (0,1))")
+
+    # sessao e autorizacao_sessao: persistem escola_id para usuarios itinerantes (rede = 1)
+    if "escola_id" not in _colunas(conn, "sessao"):
+        conn.execute("ALTER TABLE sessao ADD COLUMN escola_id INTEGER NOT NULL DEFAULT 1 REFERENCES escola(id)")
+        conn.execute("""
+            UPDATE sessao SET escola_id = COALESCE(
+                (SELECT d.escola_id FROM dispositivo d WHERE d.id = sessao.dispositivo_id),
+                (SELECT u.escola_id FROM usuario u WHERE u.id = sessao.usuario_id),
+                1
+            )
+        """)
+    if "escola_id" not in _colunas(conn, "autorizacao_sessao"):
+        conn.execute("ALTER TABLE autorizacao_sessao ADD COLUMN escola_id INTEGER NOT NULL DEFAULT 1 REFERENCES escola(id)")
+        conn.execute("""
+            UPDATE autorizacao_sessao SET escola_id = COALESCE(
+                (SELECT e.escola_id FROM experiencia e WHERE e.id = autorizacao_sessao.experiencia_id),
+                (SELECT u.escola_id FROM usuario u WHERE u.id = autorizacao_sessao.autorizador_id),
+                1
+            )
+        """)
+
+    # auditoria: garante DEFAULT (datetime('now','localtime')) em recebido_em (corrige migracao v2)
+    sql_aud = _sql_tabela(conn, "auditoria")
+    if "datetime('now','localtime')" not in sql_aud:
+        cols_aud = _colunas(conn, "auditoria")
+        conn.execute("""
+            CREATE TABLE auditoria_v4 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                data TEXT NOT NULL,
+                recebido_em TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+                escola_id INTEGER NOT NULL DEFAULT 1 REFERENCES escola(id),
+                usuario_id INTEGER REFERENCES usuario(id),
+                admin_id INTEGER REFERENCES admin_conta(id),
+                evento TEXT NOT NULL,
+                detalhe TEXT,
+                relogio_confiavel INTEGER NOT NULL DEFAULT 1 CHECK (relogio_confiavel IN (0,1)),
+                enviado_syslog INTEGER NOT NULL DEFAULT 0 CHECK (enviado_syslog IN (0,1)),
+                alerta_central INTEGER NOT NULL DEFAULT 0 CHECK (alerta_central IN (0,1))
+            )
+        """)
+        rec_expr = "CASE WHEN recebido_em = '' THEN data ELSE recebido_em END" if "recebido_em" in cols_aud else "data"
+        esc_a = "escola_id" if "escola_id" in cols_aud else "1"
+        adm_a = "admin_id" if "admin_id" in cols_aud else "NULL"
+        conn.execute(f"""
+            INSERT INTO auditoria_v4 (
+                id, data, recebido_em, escola_id, usuario_id, admin_id,
+                evento, detalhe, relogio_confiavel, enviado_syslog, alerta_central
+            )
+            SELECT
+                id, data, {rec_expr}, {esc_a}, usuario_id, {adm_a},
+                evento, detalhe, relogio_confiavel, enviado_syslog, alerta_central
+            FROM auditoria
+        """)
+        conn.execute("DROP TABLE auditoria")
+        conn.execute("ALTER TABLE auditoria_v4 RENAME TO auditoria")
+
+    _add_coluna(conn, "experiencia", "tipo_atividade",
+                "TEXT NOT NULL DEFAULT 'aula_regular' CHECK (tipo_atividade IN "
+                "('aula_regular','unboxing','oficina_rpg','formacao_docente','manutencao','outro'))")
+    _add_coluna(conn, "experiencia", "qtd_estudantes",
+                "INTEGER CHECK (qtd_estudantes IS NULL OR qtd_estudantes >= 0)")
+    _add_coluna(conn, "experiencia", "grupo_ge", "TEXT " + _CHECK_GE.format(c="grupo_ge"))
+
+    if "kit_composicao" not in _tabelas(conn):
+        ddl_kit = _ler_sql(os.path.join(DIR_SCHEMA, "13_kit_composicao.sql"))
+        conn.execute(ddl_kit[ddl_kit.index("CREATE TABLE"):].split(";")[0])
+
+    # movimentacao_quantidade: novo tipo 'consumo' exige recriar a tabela (CHECK)
+    if "'consumo'" not in _sql_tabela(conn, "movimentacao_quantidade"):
+        conn.execute("ALTER TABLE movimentacao_quantidade RENAME TO movimentacao_quantidade_v3")
+        ddl = _ler_sql(os.path.join(DIR_SCHEMA, "10_movimentacao_quantidade.sql"))
+        conn.execute(ddl[ddl.index("CREATE TABLE"):].split(";")[0])
+        conn.execute("""
+            INSERT INTO movimentacao_quantidade
+                (id, uuid, item_tipo_id, tipo, quantidade, modalidade, usuario_id, autorizador_id,
+                 experiencia_id, data, relogio_confiavel, observacao)
+            SELECT id, uuid, item_tipo_id, tipo, quantidade, modalidade, usuario_id, autorizador_id,
+                   experiencia_id, data, relogio_confiavel, observacao
+            FROM movimentacao_quantidade_v3
+        """)
+        conn.execute("DROP TABLE movimentacao_quantidade_v3")
+
+
 def migrar_se_necessario(conn):
-    """Atualiza automaticamente bancos com schema_version < 3 sem apagar dados.
+    """Atualiza automaticamente bancos com schema_version < 4 sem apagar dados.
 
     Retorna True se alguma migracao foi aplicada, False caso ja esteja atualizado.
     """
@@ -349,7 +599,10 @@ def migrar_se_necessario(conn):
         conn.execute("DROP TABLE IF EXISTS sync_estado")
         conn.execute("DROP TABLE IF EXISTS sync_fila")
 
-        # 10. Novas chaves de config e atualizacao de schema_version
+        # 9b. v4 - Rede Mais Ciencia: taxonomia GE, kits, usuarios itinerantes, consumo
+        _migrar_v4(conn)
+
+        # 10. Novas chaves de config (schema_version so e gravada apos passos 11 e 12!)
         now = agora()
         for chave, valor in (
             ("devolucao_expressa", "1"),
@@ -360,19 +613,15 @@ def migrar_se_necessario(conn):
                 "INSERT OR IGNORE INTO config (chave, valor, atualizado_em) VALUES (?,?,?)",
                 (chave, valor, now),
             )
-        conn.execute(
-            "INSERT INTO config (chave, valor, atualizado_em) VALUES ('schema_version', ?, ?) "
-            "ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor, atualizado_em = excluded.atualizado_em",
-            (str(SCHEMA_VERSION_ATUAL), now),
-        )
         conn.execute("COMMIT")
 
-        # 11. Recriar triggers, indices e views a partir dos arquivos oficiais do schema
+        # 11. Recriar triggers, indices, views e escolas da rede
         scripts = []
-        for padrao in ("2*.sql", "30_indices.sql", "40_views.sql"):
+        for padrao in ("2*.sql", "30_indices.sql", "40_views.sql", "91_*.sql"):
             for arq in sorted(glob.glob(os.path.join(DIR_SCHEMA, padrao))):
                 sql = _ler_sql(arq)
                 if os.path.basename(arq) == "30_indices.sql":
+                    sql = sql.replace("CREATE UNIQUE INDEX ", "CREATE UNIQUE INDEX IF NOT EXISTS ")
                     sql = sql.replace("CREATE INDEX ", "CREATE INDEX IF NOT EXISTS ")
                 scripts.append(sql)
         if scripts:
@@ -383,6 +632,15 @@ def migrar_se_necessario(conn):
         fk_erros = conn.execute("PRAGMA foreign_key_check").fetchall()
         if fk_erros:
             raise RuntimeError("Erro de integridade referencial apos migracao: %r" % (fk_erros[:5],))
+
+        # 13. Somente apos tudo concluir com sucesso, grava schema_version = SCHEMA_VERSION_ATUAL
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(
+            "INSERT INTO config (chave, valor, atualizado_em) VALUES ('schema_version', ?, ?) "
+            "ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor, atualizado_em = excluded.atualizado_em",
+            (str(SCHEMA_VERSION_ATUAL), agora()),
+        )
+        conn.execute("COMMIT")
     except BaseException:
         if conn.in_transaction:
             conn.execute("ROLLBACK")
@@ -471,8 +729,8 @@ class Banco:
             return r is not None
         return os.path.exists(self.caminho) and os.path.getsize(self.caminho) > 0
 
-    def inicializar(self, demo=True, reset=False):
-        """Cria o banco se necessario, garante WAL e migra se schema_version < 3.
+    def inicializar(self, demo=True, reset=False, kit_ge1=False):
+        """Cria o banco se necessario, garante WAL e migra se schema_version < 4.
 
         Retorna True se foi criado agora.
         """
@@ -490,7 +748,7 @@ class Banco:
                                                isolation_level=None, check_same_thread=False)
             self._mem_anchor.row_factory = sqlite3.Row
             _aplicar_pragmas(self._mem_anchor)
-            self._aplicar_schema(self._mem_anchor, demo=demo)
+            self._aplicar_schema(self._mem_anchor, demo=demo, kit_ge1=kit_ge1)
             return True
 
         pasta = os.path.dirname(self.caminho)
@@ -512,7 +770,7 @@ class Banco:
         conn = sqlite3.connect(self.caminho, timeout=15)
         try:
             _aplicar_pragmas(conn)
-            self._aplicar_schema(conn, demo=demo)
+            self._aplicar_schema(conn, demo=demo, kit_ge1=kit_ge1)
             conn.execute("PRAGMA journal_mode = WAL")
         except Exception:
             conn.close()
@@ -523,13 +781,15 @@ class Banco:
         conn.close()
         return True
 
-    def _aplicar_schema(self, conn, demo=True):
+    def _aplicar_schema(self, conn, demo=True, kit_ge1=False):
         arquivos = sorted(glob.glob(os.path.join(DIR_SCHEMA, "*.sql")))
         if not arquivos:
             raise RuntimeError("Nenhum arquivo de esquema encontrado em " + DIR_SCHEMA)
         partes = [_ler_sql(a) for a in arquivos]
         if demo and os.path.exists(SEED_DEMO):
             partes.append(_ler_sql(SEED_DEMO))
+        if kit_ge1 and os.path.exists(SEED_KIT_GE1):
+            partes.append(_ler_sql(SEED_KIT_GE1))
         script = "BEGIN;\n" + "\n".join(partes) + "\nCOMMIT;"
         conn.executescript(script)
 

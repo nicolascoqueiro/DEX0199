@@ -47,10 +47,10 @@ static inline uint8_t dexLinkXor(const char *data, size_t len) {
 }
 
 static inline bool dexLinkCharValido(char c) {
-  unsigned char u = (unsigned char)c;
-  if (u < 0x20U || u > 0x7EU) return false;
-  if (c == ',' || c == '*' || c == '<' || c == '>' || c == '\'' || c == '"') return false;
-  return true;
+  // Allowlist alinhada a _RE_CODIGO do servidor: ^[A-Za-z0-9._:/ -]{1,64}$
+  if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) return true;
+  if (c == '.' || c == '_' || c == ':' || c == '/' || c == ' ' || c == '-') return true;
+  return false;
 }
 
 static inline int dexLinkHexVal(char c) {
@@ -188,7 +188,7 @@ static inline bool dexLinkValidarLinha(const char *linha, struct DexLinkFrame *o
   if (strncmp(buf, "QR,", 3) == 0) {
     const char *pSeq = buf + 3;
     const char *virg = strchr(pSeq, ',');
-    if (!virg || virg == pSeq) return false;
+    if (!virg || virg == pSeq || *pSeq < '0' || *pSeq > '9') return false;
 
     char *endSeq = NULL;
     unsigned long seqVal = strtoul(pSeq, &endSeq, 10);
@@ -210,11 +210,11 @@ static inline bool dexLinkValidarLinha(const char *linha, struct DexLinkFrame *o
   if (strncmp(buf, "HB,", 3) == 0) {
     const char *p1 = buf + 3;
     const char *v1 = strchr(p1, ',');
-    if (!v1 || v1 == p1) return false;
+    if (!v1 || v1 == p1 || *p1 < '0' || *p1 > '9') return false;
 
     const char *p2 = v1 + 1;
     const char *v2 = strchr(p2, ',');
-    if (!v2 || v2 == p2) return false;
+    if (!v2 || v2 == p2 || *p2 < '0' || *p2 > '9') return false;
 
     const char *p3 = v2 + 1;
     if (*p3 == '\0' || strchr(p3, ',') != NULL) return false;

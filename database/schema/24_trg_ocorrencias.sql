@@ -5,13 +5,17 @@
 -- transacao na camada de servico (servicos.py).
 -- =====================================================================
 
--- Bloqueia ocorrencia em item removido ou removido_pendente (DB-05)
+-- Bloqueia ocorrencia em item removido/removido_pendente e dano/perda em item ja perdido (DB-05)
 CREATE TRIGGER trg_ocorrencia_bloqueia_removido
 BEFORE INSERT ON ocorrencia
 WHEN NEW.item_fisico_id IS NOT NULL
 BEGIN
     SELECT RAISE(ABORT, 'Não é possível registrar ocorrência em item removido')
     WHERE (SELECT estado FROM item_fisico WHERE id = NEW.item_fisico_id) IN ('removido', 'removido_pendente');
+
+    SELECT RAISE(ABORT, 'Item já está marcado como perdido; registre como encontrado antes de nova ocorrência')
+    WHERE NEW.tipo IN ('danificado', 'perdido', 'furto')
+      AND (SELECT estado FROM item_fisico WHERE id = NEW.item_fisico_id) = 'perdido';
 END;
 
 -- 'encontrado' so faz sentido para item individual que esta 'perdido'
@@ -66,6 +70,13 @@ BEGIN
       AND tipo IN ('perdido','furto')
       AND status_resolucao <> 'resolvida'
       AND id <> NEW.id;
+
+    UPDATE ocorrencia
+    SET quantidade_resolvida = quantidade,
+        status_resolucao = 'resolvida',
+        resolvida_em = COALESCE(resolvida_em, NEW.data),
+        resolvida_por = COALESCE(resolvida_por, NEW.registrado_por)
+    WHERE id = NEW.id AND status_resolucao <> 'resolvida';
 END;
 
 -- Ocorrencias por quantidade exigem controla_quantidade = 1 (DB-07)

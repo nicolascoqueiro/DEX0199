@@ -217,7 +217,7 @@ struct LocalStore {
       if (rtcOK) {
         DateTime srv((uint32_t)(epoch + tz));
         DateTime cur = rtc.now();
-        bool curValido = (cur.year() >= 2024 && cur.year() <= 2099);
+        bool curValido = (!rtc.lostPower() && cur.year() >= 2024 && cur.year() <= 2099);
         if (!curValido || labs((long)srv.unixtime() - (long)cur.unixtime()) > 5L) {
           rtc.adjust(srv);
         }
@@ -444,7 +444,14 @@ struct LocalStore {
     fs::File f = LittleFS.open(PATH_FILA, "r");
     if (!f) return 0;
 
-    outJson = String("{\"dispositivo\":\"") + deviceId + "\",\"eventos\":[";
+    // Escapa deviceId via ArduinoJson para impedir corrupcao/injecao no lote
+    String dispEsc;
+    {
+      JsonDocument d;
+      d.set(deviceId ? deviceId : "kiosk");
+      serializeJson(d, dispEsc);
+    }
+    outJson = String("{\"dispositivo\":") + dispEsc + ",\"eventos\":[";
     int n = 0;
     bool encontrouCorrompida = false;
 
@@ -487,6 +494,7 @@ struct LocalStore {
     }
 
     uint32_t validas = 0;
+    bool erroEscrita = false;
     while (in.available()) {
       String line = in.readStringUntil('\n');
       line.trim();
@@ -496,13 +504,20 @@ struct LocalStore {
       const char* u = (!err && checkDoc["uuid"].is<const char*>()) ? checkDoc["uuid"].as<const char*>() : nullptr;
       const char* o = (!err && checkDoc["op"].is<const char*>()) ? checkDoc["op"].as<const char*>() : nullptr;
       if (!err && u && strlen(u) > 0 && o && strlen(o) > 0) {
-        out.println(line);
+        if (out.print(line) != line.length() || out.print('\n') != 1) {
+          erroEscrita = true;
+          break;
+        }
         validas++;
       }
     }
     in.close();
     out.close();
 
+    if (erroEscrita) {
+      LittleFS.remove(PATH_FILA_TMP);
+      return;
+    }
     if (validas > 0) {
       substituirAtomico(PATH_FILA_TMP, PATH_FILA);
     } else {
@@ -527,6 +542,7 @@ struct LocalStore {
     }
 
     uint32_t restantes = 0;
+    bool erroEscrita = false;
     while (in.available()) {
       String line = in.readStringUntil('\n');
       line.trim();
@@ -573,12 +589,19 @@ struct LocalStore {
         continue;
       }
 
-      out.println(line);
+      if (out.print(line) != line.length() || out.print('\n') != 1) {
+        erroEscrita = true;
+        break;
+      }
       restantes++;
     }
     in.close();
     out.close();
 
+    if (erroEscrita) {
+      LittleFS.remove(PATH_FILA_TMP);
+      return;
+    }
     if (restantes > 0) {
       substituirAtomico(PATH_FILA_TMP, PATH_FILA);
     } else {

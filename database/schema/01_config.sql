@@ -16,5 +16,10 @@ CREATE TABLE escola (
     uuid TEXT UNIQUE NOT NULL,
     nome TEXT NOT NULL CHECK (trim(nome) <> ''),
     codigo TEXT UNIQUE NOT NULL COLLATE NOCASE CHECK (trim(codigo) <> ''),
-    sincronizado_em TEXT
+    sincronizado_em TEXT,
+    -- v4: metadados da Rede Mais Ciencia (15 escolas publicas do DF + UnB)
+    tipo TEXT NOT NULL DEFAULT 'escola'
+        CHECK (tipo IN ('escola','universidade','laboratorio')),
+    regiao_administrativa TEXT,           -- ex.: 'Taguatinga', 'Plano Piloto'
+    codigo_inep TEXT
 );

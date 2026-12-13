@@ -349,7 +349,7 @@ def construir_painel():
     # U-shape de paredes de 2.0 mm: X=48.5..91.5, Y=102..119, Z=31..52 (folga 1.5 mm p/ speaker!)
     rx0, rx1 = D.RTC_X0, D.RTC_X1          # 50.5 .. 89.5
     ry0, ry1 = D.RTC_Y0, D.RTC_Y1          # 104.0 .. 119.0
-    rz1 = D.RTC_Z1 - 2.0                   # 52.0 (21 mm altura das paredes)
+    rz1 = D.RTC_Z1                         # 52.0 (21 mm altura das paredes)
     rtc_u_ccw = [
         (rx0 - 2.0, ry0 - 2.0), (rx1 + 2.0, ry0 - 2.0),
         (rx1 + 2.0, ry1), (rx1, ry1),
@@ -361,7 +361,7 @@ def construir_painel():
     # Emite piso interno Z = 31.0 (normal +Z)
     mesh.add_planar_face_with_holes((0, 0, IZ0), (1, 0, 0), (0, 1, 0), floor_outer, holes_iz0, flip=False)
 
-    # Extruda o berco em U do DS3231 de Z = 31.0 ate Z = 53.0
+    # Extruda o berco em U do DS3231 de Z = 31.0 ate Z = 52.0
     n_u = len(rtc_u_ccw)
     for i in range(n_u):
         a, b = rtc_u_ccw[i], rtc_u_ccw[(i + 1) % n_u]
@@ -651,11 +651,11 @@ def construir_braco():
     # Batente frente (Y=14..22, X=86..91): mantem (x-86) + (y-14) >= 8 -> nao, lado Y=14 e parede solida!
     # Em X=86..91, Y=14..22, cresce de Y=14 (X=86) ate Y=22 (X=91): mantem (y-14) <= (x-86)*8/5 -> y - 1.6*x <= -123.6
     # Melhor ainda: chanfro exato 45 deg de 8 mm em X (X=83..91) para 8 mm em Y (Y=14..22 e Y=44..52)!
-    # Frente (X=83..91, Y=14..22, Z=207..230): mantem (y - 14) <= (x - 83)  <=> -x + y <= -69
-    g.add_halfspace_box(83.0, D.S3_CAV_X1, D.S3_CAV_Y0, D.S3_USB_Y0, D.S3_USB_Z0, D.S3_Z1,
+    # Frente (X=83..91, Y=14..22, Z=204..230): mantem (y - 14) <= (x - 83)  <=> -x + y <= -69
+    g.add_halfspace_box(83.0, D.S3_CAV_X1, D.S3_CAV_Y0, D.S3_USB_Y0, D.S3_CAV_Z0, D.S3_Z1,
                         (-1.0, 1.0, 0.0, -69.0))
-    # Tras (X=83..91, Y=44..52, Z=207..230): mantem (52 - y) <= (x - 83)  <=> -x - y <= -135
-    g.add_halfspace_box(83.0, D.S3_CAV_X1, D.S3_USB_Y1, D.S3_CAV_Y1, D.S3_USB_Z0, D.S3_Z1,
+    # Tras (X=83..91, Y=44..52, Z=204..230): mantem (52 - y) <= (x - 83)  <=> -x - y <= -135
+    g.add_halfspace_box(83.0, D.S3_CAV_X1, D.S3_USB_Y1, D.S3_CAV_Y1, D.S3_CAV_Z0, D.S3_Z1,
                         (-1.0, -1.0, 0.0, -135.0))
     # Abaixo da janela USB (Z=204..207, X=88..91, Y=22..44): chanfro 45 deg (3 mm em X x 3 mm em Z)!
     # Mantem (z - 204) <= (x - 88)  <=> -x + z <= 116
@@ -673,7 +673,7 @@ def construir_braco():
     # Com chanfros 45 deg no lado -X (X=24..29 e X=72..77) p/ 0 suportes deitado em X=0!
     for tx, ty in D.S3_LID_HOLES_XY:
         ax0, ax1 = tx - 5.0, tx + 5.0
-        ch_dx = min(6.0, ax0 - D.COL_X1)  # para tx=34: ax0=29 -> ch_dx=5.0 (sem invadir o braco X<=24!)
+        ch_dx = min(6.0, ax0 - D.COL_X1)  # para tx=34: ax0=29, COL_X1=22 -> ch_dx=6.0 (sem invadir X<=22!)
         if ty < D.QR_CY:
             ay0, ay1 = D.S3_TAB_Y0, D.S3_Y0  # Y: 5 .. 11 (6 mm)
             g.add_box(ax0, ax1, ay0, ay1, 224.0, D.S3_Z1)
@@ -1032,7 +1032,7 @@ def gerar_svg(stats):
     <rect x="0" y="0" width="1176" height="266" fill="#1e293b" stroke="#334155" stroke-width="1.5" rx="6"/>
     <text x="18" y="26" fill="#60a5fa" font-size="13.5" font-weight="bold">LISTA DE PECAS v2.0 (100% MANIFOLD, ZERO SUPORTES, MESA 180x180 mm, PORCAS M3 CATIVAS)</text>
 {rows_block}
-    <text x="18" y="204" fill="#fbbf24" font-size="11.5">Hardware Lab UnB: 24x parafusos M3x10/12mm + 16x porcas M3 comuns (sem insertos!) + 4x pes silicone O12mm + 500g lastro aco/arruelas</text>
+    <text x="18" y="204" fill="#fbbf24" font-size="11.5">Hardware Lab UnB: 28x parafusos M3x10/12mm + 16x porcas M3 comuns (sem insertos!) + 4x pes silicone O12mm + 500g lastro aco/arruelas</text>
     <text x="18" y="224" fill="#34d399" font-size="11.5">Optica OV2640 VGA (640x480) @ d=175mm: FOV 181x136mm (3.54 px/mm) | QR 20mm=3.37, 25mm=4.21, 30mm=5.05 px/mod | Cone 45 deg O10-&gt;18mm</text>
     <text x="18" y="244" fill="#38bdf8" font-size="11.5">Impressao FDM: PLA/PETG escuro fosco na base | Camada 0.20 mm | 3 perimetros | 20% Gyroid | ZERO suportes em todas as 7 pecas!</text>
   </g>

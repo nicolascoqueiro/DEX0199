@@ -58,6 +58,18 @@ BEGIN
     WHERE id = OLD.experiencia_id;
 END;
 
+CREATE TRIGGER trg_emprestimo_atualiza_exp
+AFTER UPDATE OF experiencia_id ON emprestimo_aberto
+WHEN OLD.experiencia_id IS NOT NEW.experiencia_id
+BEGIN
+    UPDATE experiencia
+    SET qntd_itens_abertos = MAX(qntd_itens_abertos - 1, 0)
+    WHERE id = OLD.experiencia_id;
+    UPDATE experiencia
+    SET qntd_itens_abertos = qntd_itens_abertos + 1
+    WHERE id = NEW.experiencia_id;
+END;
+
 -- Item com emprestimo aberto nao pode ser apagado fisicamente
 CREATE TRIGGER trg_bloqueia_delete_item_emprestado
 BEFORE DELETE ON item_fisico

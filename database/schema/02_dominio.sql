@@ -10,7 +10,7 @@ CREATE TABLE item_tipo (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     uuid TEXT UNIQUE NOT NULL,
     nome TEXT NOT NULL CHECK (trim(nome) <> ''),
-    codigo TEXT UNIQUE COLLATE NOCASE CHECK (codigo IS NULL OR trim(codigo) <> ''),
+    codigo TEXT COLLATE NOCASE CHECK (codigo IS NULL OR trim(codigo) <> ''),
     controla_quantidade INTEGER NOT NULL DEFAULT 0 CHECK (controla_quantidade IN (0,1)),
     permite_casa INTEGER NOT NULL DEFAULT 1 CHECK (permite_casa IN (0,1)),
     qntd_total INTEGER NOT NULL DEFAULT 0 CHECK (qntd_total >= 0),
@@ -18,6 +18,15 @@ CREATE TABLE item_tipo (
     ativo INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0,1)),
     escola_id INTEGER NOT NULL DEFAULT 1 REFERENCES escola(id),
     atualizado_em TEXT NOT NULL,
+    -- v4: taxonomia e metadados da Rede Mais Ciencia
+    grupo_ge TEXT CHECK (grupo_ge IS NULL OR grupo_ge IN
+        ('GE1','GE2','GE3','GE4','GE5','GE6','GE7','GE8','GE9')),
+    natureza TEXT NOT NULL DEFAULT 'permanente'
+        CHECK (natureza IN ('permanente','consumivel','kit')),
+    especificacao TEXT,                   -- nome tecnico completo (painel); "nome" fica curto p/ CYD
+    url_referencia TEXT,                  -- guia pedagogico (ex.: pt.wikiversity.org/wiki/...)
+    valor_unitario_centavos INTEGER CHECK (valor_unitario_centavos IS NULL OR valor_unitario_centavos >= 0),
+    UNIQUE (escola_id, codigo),
     CHECK (qntd_disponivel <= qntd_total),
     CHECK (controla_quantidade = 0 OR (codigo IS NOT NULL AND trim(codigo) <> ''))
 );
@@ -36,7 +45,12 @@ CREATE TABLE item_fisico (
     escola_id INTEGER NOT NULL DEFAULT 1 REFERENCES escola(id),
     criado_em TEXT NOT NULL,
     atualizado_em TEXT NOT NULL,
-    CHECK (tag_nfc IS NOT NULL OR qr_code IS NOT NULL)
+    -- v4: patrimonio e hierarquia Kit/Caixa -> conteudo
+    numero_patrimonio TEXT UNIQUE COLLATE NOCASE
+        CHECK (numero_patrimonio IS NULL OR trim(numero_patrimonio) <> ''),
+    container_id INTEGER REFERENCES item_fisico(id),  -- caixa/kit onde o item e guardado
+    CHECK (tag_nfc IS NOT NULL OR qr_code IS NOT NULL),
+    CHECK (container_id IS NULL OR container_id <> id)
 );
 
 -- Usuarios (docentes, monitores e administradores) - alunos nao possuem cracha proprio
@@ -48,5 +62,8 @@ CREATE TABLE usuario (
     tag_nfc TEXT UNIQUE NOT NULL COLLATE NOCASE CHECK (trim(tag_nfc) <> ''),
     ativo INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0,1)),
     escola_id INTEGER NOT NULL DEFAULT 1 REFERENCES escola(id),
-    criado_em TEXT NOT NULL
+    criado_em TEXT NOT NULL,
+    -- v4: 1 = usuario itinerante da rede (ex.: bolsista UnB) aceito em qualquer escola;
+    --     escola_id continua indicando a escola de origem/lotacao.
+    rede INTEGER NOT NULL DEFAULT 0 CHECK (rede IN (0,1))
 );

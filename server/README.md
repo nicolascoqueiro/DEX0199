@@ -1,6 +1,6 @@
 # Servidor Local e Painel Web (DEX0199)
 
-Servidor HTTP + banco SQLite local que integra o Terminal Kiosk (`ESP32 CYD`), a Estação Óptica (`ESP32-S3`) e o painel web de administração, preparado para implantação multi-escola nas 18 escolas do DF.
+Servidor HTTP + banco SQLite local que integra o Terminal Kiosk (`ESP32 CYD`), a Estação Óptica (`ESP32-S3`) e o painel web de administração, preparado para implantação multi-escola na Rede Mais Ciência (15 escolas públicas do DF + UnB).
 
 **Sem dependências externas:** roda com qualquer instalação padrão do **Python 3.8+**.
 
@@ -13,8 +13,8 @@ python server/dex_server.py
 # Recriar o banco do zero (apaga dados anteriores)
 python server/dex_server.py --reset
 
-# Criar banco limpo sem dados de demonstração
-python server/dex_server.py --reset --sem-demo
+# Criar banco limpo sem dados de demonstração (opcional: --kit-ge1 carrega catálogo do Kit Básico GE1)
+python server/dex_server.py --reset --sem-demo --kit-ge1
 
 # Especificar porta ou caminho do arquivo SQLite
 python server/dex_server.py --porta 8000 --db ./meu_lab.db
@@ -50,4 +50,4 @@ Copie `server/config.example.json` para `server/config.json` ao implantar em uma
 python -B server/test_server.py
 ```
 
-A suíte valida autenticação por cookie/scrypt, proteção anti-CSRF/415/405/rate-limit, triggers SQLite, concorrência multi-thread, sync offline com ETag/304 e quarentena, multi-escola, LGPD, backup e migração automática v2 → v3.
+A suíte valida autenticação por cookie/scrypt, proteção anti-CSRF/415/405/rate-limit, triggers SQLite, concorrência multi-thread, sync offline com ETag/304 e quarentena, multi-escola (15 escolas do DF + UnB), usuários itinerantes, kits, consumo, LGPD, backup e migração automática v2/v3 → v4.

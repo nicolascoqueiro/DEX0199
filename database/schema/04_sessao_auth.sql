@@ -7,6 +7,7 @@ CREATE TABLE sessao (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     token_hash TEXT UNIQUE NOT NULL,
     usuario_id INTEGER NOT NULL REFERENCES usuario(id),
+    escola_id INTEGER NOT NULL DEFAULT 1 REFERENCES escola(id),
     dispositivo_id TEXT,
     criada_em TEXT NOT NULL,
     expira_em TEXT NOT NULL,              -- renovado a cada requisicao (TTL deslizante)
@@ -21,6 +22,7 @@ CREATE TABLE autorizacao_sessao (
     uuid TEXT UNIQUE NOT NULL,
     monitor_id INTEGER NOT NULL REFERENCES usuario(id),
     autorizador_id INTEGER NOT NULL REFERENCES usuario(id),
+    escola_id INTEGER NOT NULL DEFAULT 1 REFERENCES escola(id),
     experiencia_id INTEGER REFERENCES experiencia(id),
     criada_em TEXT NOT NULL,
     expira_em TEXT,                       -- NULL = sem tempo definido

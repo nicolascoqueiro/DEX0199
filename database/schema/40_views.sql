@@ -76,7 +76,8 @@ SELECT
     e.autorizador_id
 FROM emprestimo_aberto e
 JOIN item_fisico i ON i.id = e.item_fisico_id
-JOIN item_tipo t ON t.id = i.item_tipo_id;
+JOIN item_tipo t ON t.id = i.item_tipo_id
+WHERE e.experiencia_id IS NOT NULL;
 
 -- Emprestimos em aberto com nomes (painel)
 CREATE VIEW v_emprestimos_abertos AS
@@ -103,3 +104,35 @@ JOIN item_tipo t ON t.id = i.item_tipo_id
 JOIN usuario u ON u.id = e.usuario_id
 LEFT JOIN usuario a ON a.id = e.autorizador_id
 LEFT JOIN experiencia exp ON exp.id = e.experiencia_id;
+
+
+-- v4: publico real atingido (relatorio da acao de extensao no SIGAA)
+CREATE VIEW v_publico_atingido AS
+SELECT
+    e.escola_id,
+    es.nome AS escola,
+    e.tipo_atividade,
+    e.grupo_ge,
+    substr(e.data_inicio, 1, 7) AS mes,
+    COUNT(*) AS qtd_atividades,
+    COALESCE(SUM(e.qtd_estudantes), 0) AS qtd_estudantes
+FROM experiencia e
+JOIN escola es ON es.id = e.escola_id
+WHERE e.status <> 'cancelada'
+GROUP BY e.escola_id, es.nome, e.tipo_atividade, e.grupo_ge, substr(e.data_inicio, 1, 7);
+
+-- v4: conferencia de kit (esperado pela composicao x itens fisicos dentro do container)
+CREATE VIEW v_kit_conteudo AS
+SELECT
+    c.escola_id,
+    c.id AS container_id,
+    c.rotulo AS container,
+    f.id AS item_fisico_id,
+    f.rotulo,
+    f.estado,
+    t.nome AS tipo_nome,
+    t.grupo_ge
+FROM item_fisico c
+JOIN item_fisico f ON f.container_id = c.id
+JOIN item_tipo t ON t.id = f.item_tipo_id
+WHERE c.estado <> 'removido' AND f.estado <> 'removido';

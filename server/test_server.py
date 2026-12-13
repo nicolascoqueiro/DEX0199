@@ -909,9 +909,9 @@ class TestDEX0199(unittest.TestCase):
         self.assertEqual(l2["codigo"], "CEM01-001")
 
     # ------------------------------------------------------------------
-    # 14 - LGPD, CSV anti-formula, backup streaming/auto, :memory: e migracao v2->v3
+    # 14 - LGPD, CSV anti-formula, backup streaming/auto, :memory: e migracao v2->v4
     # ------------------------------------------------------------------
-    def test_14_lgpd_csv_backup_memory_e_migracao_v2_v3(self):
+    def test_14_lgpd_csv_backup_memory_e_migracao_v2_v4(self):
         # LGPD: anonimizar usuario + limpar_dados_antigos
         st, _ = self.req("POST", "/api/admin/usuarios/3/anonimizar", {}, headers=self.ah())
         self.assertEqual(st, 200)
@@ -1001,7 +1001,7 @@ class TestDEX0199(unittest.TestCase):
         self.assertFalse(b_mig.inicializar(demo=False))
         cm2 = b_mig.conectar()
         try:
-            self.assertEqual(cm2.execute("SELECT valor FROM config WHERE chave = 'schema_version'").fetchone()[0], "3")
+            self.assertEqual(cm2.execute("SELECT valor FROM config WHERE chave = 'schema_version'").fetchone()[0], "4")
             # Dados preservados!
             self.assertEqual(cm2.execute("SELECT rotulo FROM item_fisico WHERE id = 1").fetchone()[0], "Arduino Legado #1")
             self.assertEqual(cm2.execute("SELECT COUNT(*) FROM registro").fetchone()[0], 1)
@@ -1010,18 +1010,236 @@ class TestDEX0199(unittest.TestCase):
             emp_mig = cm2.execute("SELECT experiencia_id FROM emprestimo_aberto WHERE id = 1").fetchone()
             self.assertIsNone(emp_mig["experiencia_id"])
             self.assertEqual(cm2.execute("SELECT qntd_itens_abertos FROM experiencia WHERE id = 1").fetchone()[0], 0)
-            # Tabelas mortas removidas e novas tabelas/triggers presentes
+            # Tabelas mortas removidas e novas tabelas/triggers/views v3+v4 presentes
             tabs = {r[0] for r in cm2.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
             for morta in ("permissao", "sync_estado", "sync_fila"):
                 self.assertNotIn(morta, tabs)
-            for nova in ("admin_conta", "admin_sessao", "auditoria_reconhecimento", "sync_quarentena"):
+            for nova in ("admin_conta", "admin_sessao", "auditoria_reconhecimento", "sync_quarentena", "kit_composicao"):
                 self.assertIn(nova, tabs)
+            vws = {r[0] for r in cm2.execute("SELECT name FROM sqlite_master WHERE type = 'view'")}
+            self.assertIn("v_publico_atingido", vws)
+            self.assertIn("v_kit_conteudo", vws)
+            # Escolas da Rede Mais Ciencia DF (15 escolas + UnB + legada) inseridas via 91_escolas_rede_df.sql
+            self.assertGreaterEqual(cm2.execute("SELECT COUNT(*) FROM escola").fetchone()[0], 17)
             with self.assertRaises(sqlite3.IntegrityError):
                 cm2.execute("DELETE FROM registro WHERE id = 1")
             self.assertEqual(cm2.execute("PRAGMA foreign_key_check").fetchall(), [])
         finally:
             cm2.close()
             b_mig.close()
+
+    # ------------------------------------------------------------------
+    # 15 - Schema v4: Rede DF (15 escolas + UnB), itinerante, kits, consumo, extensao e seed GE1
+    # ------------------------------------------------------------------
+    def test_15_schema_v4_rede_df_kits_consumo_e_extensao(self):
+        # 1) 15 escolas publicas do DF + UnB + LAB01 padrao = 17 registros
+        st, esc_res = self.req("GET", "/api/admin/escolas", headers=self.ah())
+        self.assertEqual(st, 200, esc_res)
+        cods = {e["codigo"]: e for e in esc_res["escolas"]}
+        self.assertEqual(len(cods), 17)
+        self.assertEqual(cods["UNB-DARCY"]["tipo"], "universidade")
+        self.assertEqual(cods["EBIL-TAG"]["regiao_administrativa"], "Taguatinga")
+        esc_tag = cods["EBIL-TAG"]["id"]
+
+        # 2) Usuario itinerante da rede (rede=1): bolsista UnB atua na escola de Taguatinga
+        st, _ = self.req("POST", "/api/admin/admins",
+                         {"usuario": "gestor_ebil", "nome": "Gestor EBIL", "escola_id": esc_tag, "senha": "senhaSegura1"},
+                         headers=self.ah())
+        self.assertEqual(st, 200)
+        ck_tag = self.login_admin("gestor_ebil", "senhaSegura1")
+
+        # Gestor local nao pode criar usuario itinerante (403)
+        st, _ = self.req("POST", "/api/admin/usuarios",
+                         {"nome": "Tentativa", "tipo": "docente", "tag_nfc": "04:11:22:33:44:55:66", "rede": True},
+                         headers=self.ah(cookie=ck_tag))
+        self.assertEqual(st, 403)
+
+        # Superadmin cria bolsista itinerante (tag NTAG 7 bytes!)
+        st, u_it = self.req("POST", "/api/admin/usuarios",
+                            {"nome": "Bolsista UnB", "tipo": "docente", "tag_nfc": "04:AA:BB:CC:DD:EE:01", "rede": True},
+                            headers=self.ah())
+        self.assertEqual(st, 200, u_it)
+
+        # Bolsista entra no Kiosk da escola EBIL-TAG, aparece no snapshot de la e abre aula la
+        st, snap_tag = self.req("GET", "/api/sync/snapshot", headers=self.kh(escola_id=esc_tag))
+        self.assertEqual(st, 200)
+        self.assertTrue(any(u["tag"] == "04:AA:BB:CC:DD:EE:01" for u in snap_tag["usuarios"]))
+
+        lg = self.login(tag="04:AA:BB:CC:DD:EE:01", disp="cyd-ebil", escola_id=esc_tag)
+        self.assertEqual(lg["usuario"]["escola_id"], esc_tag)
+        tok_it = lg["token"]
+
+        st, aula_ebil = self.req("POST", "/api/kiosk/aula/iniciar", {}, self.kh(tok_it, disp="cyd-ebil", escola_id=esc_tag))
+        self.assertEqual(st, 200, aula_ebil)
+        aula_id = aula_ebil["aula"]["id"]
+
+        # 3) Dados de extensao na aula (unboxing + qtd_estudantes) e relatorio de publico atingido
+        st, _ = self.req("PUT", f"/api/admin/aulas/{aula_id}",
+                         {"tipo_atividade": "unboxing", "qtd_estudantes": 32, "grupo_ge": "GE1"},
+                         headers=self.ah(cookie=ck_tag))
+        self.assertEqual(st, 200)
+
+        st, rel_esc = self.req("GET", "/api/admin/relatorios/publico", headers=self.ah(cookie=ck_tag))
+        self.assertEqual(st, 200, rel_esc)
+        self.assertEqual(rel_esc["total_estudantes"], 32)
+        self.assertEqual(rel_esc["total_atividades"], 1)
+
+        st, rel_rede = self.req("GET", "/api/admin/relatorios/publico?rede=1", headers=self.ah())
+        self.assertEqual(st, 200, rel_rede)
+        self.assertEqual(rel_rede["total_estudantes"], 32)
+
+        # 4) Mesmo codigo de caixa por quantidade (GE1-R-220) permitido em escolas distintas, bloqueado na mesma
+        tipo_payload = {
+            "nome": "Resistor 220R", "codigo": "GE1-R-220", "controla_quantidade": True,
+            "permite_casa": True, "qntd_total": 50, "qntd_disponivel": 50,
+            "grupo_ge": "GE1", "natureza": "consumivel",
+            "especificacao": "Resistor CR25 220 ohm 1/4W",
+            "url_referencia": "https://pt.wikiversity.org/wiki/Resistor_de_carbono_CR25_220_ohm",
+            "valor_unitario_centavos": 14,
+        }
+        st, t_e1 = self.req("POST", "/api/admin/tipos", tipo_payload, headers=self.ah())
+        self.assertEqual(st, 200, t_e1)
+        st, _ = self.req("POST", "/api/admin/tipos", tipo_payload, headers=self.ah())
+        self.assertEqual(st, 409)  # mesma escola -> bloqueado
+        st, t_e2 = self.req("POST", "/api/admin/tipos", tipo_payload, headers=self.ah(cookie=ck_tag))
+        self.assertEqual(st, 200, t_e2)  # outra escola -> permitido!
+
+        # 5) Baixa por consumo pedagogico (reduz total e disponivel, sem gerar ocorrencia)
+        st, cons = self.req("POST", f"/api/admin/tipos/{t_e1['id']}/consumo",
+                            {"quantidade": 8, "observacao": "Oficina LEDs turma 8A"}, headers=self.ah())
+        self.assertEqual(st, 200, cons)
+        self.assertEqual(cons["qntd_total"], 42)
+        self.assertEqual(cons["qntd_disponivel"], 42)
+        # Consumo acima do disponivel falha (trigger)
+        st, _ = self.req("POST", f"/api/admin/tipos/{t_e1['id']}/consumo", {"quantidade": 100}, headers=self.ah())
+        self.assertEqual(st, 409)
+
+        # 6) Kit (composicao BOM), patrimonio unico e container_id (com protecao anti-ciclo)
+        st, t_kit = self.req("POST", "/api/admin/tipos",
+                             {"nome": "Kit GE1 Teste", "controla_quantidade": False, "permite_casa": False,
+                              "grupo_ge": "GE1", "natureza": "kit"}, headers=self.ah())
+        self.assertEqual(st, 200, t_kit)
+        st, _ = self.req("POST", f"/api/admin/tipos/{t_kit['id']}/kit",
+                         {"componente_tipo_id": t_e1["id"], "caixa": "1", "qtd_padrao": 50}, headers=self.ah())
+        self.assertEqual(st, 200)
+        st, kinfo = self.req("GET", f"/api/admin/tipos/{t_kit['id']}/kit", headers=self.ah())
+        self.assertEqual(st, 200, kinfo)
+        self.assertEqual(len(kinfo["componentes"]), 1)
+        self.assertEqual(kinfo["valor_estimado_centavos"], 700)  # 50 * 14
+        comp_linha_id = kinfo["componentes"][0]["id"]
+
+        st, cx = self.req("POST", "/api/admin/itens",
+                          {"item_tipo_id": t_kit["id"], "rotulo": "Kit GE1 #1", "qr_code": "KIT-GE1-01",
+                           "numero_patrimonio": "UNB-2026-001"}, headers=self.ah())
+        self.assertEqual(st, 200, cx)
+        # Patrimonio duplicado -> 409
+        st, _ = self.req("PUT", "/api/admin/itens/1", {"numero_patrimonio": "unb-2026-001"}, headers=self.ah())
+        self.assertEqual(st, 409)
+        # Coloca Arduino #1 (id=1) dentro do Kit GE1 #1 (container_id)
+        st, _ = self.req("PUT", "/api/admin/itens/1", {"container_id": cx["item_id"]}, headers=self.ah())
+        self.assertEqual(st, 200)
+        # Ciclo (Kit dentro de Arduino #1) -> 400
+        st, _ = self.req("PUT", f"/api/admin/itens/{cx['item_id']}", {"container_id": 1}, headers=self.ah())
+        self.assertEqual(st, 400)
+        # Remove linha do kit
+        st, _ = self.req("DELETE", f"/api/admin/tipos/{t_kit['id']}/kit/{comp_linha_id}", headers=self.ah())
+        self.assertEqual(st, 200)
+
+        # 7) Seed oficial do Kit Basico GE1 (standalone e com demo)
+        for com_demo in (False, True):
+            bk = Banco(":memory:")
+            bk.inicializar(demo=com_demo, kit_ge1=True)
+            ck = bk.conectar()
+            try:
+                n_comp = ck.execute("SELECT COUNT(*) FROM kit_composicao").fetchone()[0]
+                self.assertEqual(n_comp, 49)
+                self.assertEqual(ck.execute("PRAGMA foreign_key_check").fetchall(), [])
+            finally:
+                ck.close()
+                bk.close()
+
+    # ------------------------------------------------------------------
+    # 16 - Regressao da revisao geral (isolamento, atomicidade, SEC-16, triggers)
+    # ------------------------------------------------------------------
+    def test_16_seguranca_e_regressao_revisao_geral(self):
+        st, esc_res = self.req("GET", "/api/admin/escolas", headers=self.ah())
+        cods = {e["codigo"]: e for e in esc_res["escolas"]}
+        esc_unb = cods["UNB-DARCY"]["id"]
+        esc_tag = cods["EBIL-TAG"]["id"]
+
+        # 1) Admin local bloqueado em /backup.db (403), PUT /api/admin/config (403) e sem api_key global
+        st, _ = self.req("POST", "/api/admin/admins",
+                         {"usuario": "gestor_local_16", "nome": "Gestor Local", "escola_id": esc_tag, "senha": "senhaSegura1"},
+                         headers=self.ah())
+        self.assertEqual(st, 200)
+        ck_loc = self.login_admin("gestor_local_16", "senhaSegura1")
+
+        st, _, _, _ = self.req_full("GET", "/backup.db", headers=self.ah(cookie=ck_loc))
+        self.assertEqual(st, 403)
+        st, cfg_loc = self.req("GET", "/api/admin/config", headers=self.ah(cookie=ck_loc))
+        self.assertEqual(st, 200)
+        self.assertNotIn("api_key", cfg_loc)
+        self.assertTrue(cfg_loc.get("somente_leitura"))
+        st, _ = self.req("PUT", "/api/admin/config", {"prazo_casa_dias": 99}, headers=self.ah(cookie=ck_loc))
+        self.assertEqual(st, 403)
+
+        # 2) PUT escola sem metadados v4 preserva tipo e regiao_administrativa
+        st, _ = self.req("PUT", f"/api/admin/escolas/{esc_unb}",
+                         {"codigo": "UNB-DARCY", "nome": "UnB - Campus Darcy Ribeiro"}, headers=self.ah())
+        self.assertEqual(st, 200)
+        st, esc_after = self.req("GET", "/api/admin/escolas", headers=self.ah())
+        unb_row = [e for e in esc_after["escolas"] if e["id"] == esc_unb][0]
+        self.assertEqual(unb_row["tipo"], "universidade")
+        self.assertEqual(unb_row["regiao_administrativa"], "Plano Piloto")
+
+        # 3) SEC-16: omitir X-Dispositivo em sessao vinculada a cyd-01 deve retornar 401
+        tok_prof = self.login("4D:87:4E:07", disp="cyd-01")["token"]
+        st, _ = self.req("GET", "/api/kiosk/sessao", headers={"X-Api-Key": KEY, "X-Sessao": tok_prof})
+        self.assertEqual(st, 401)
+
+        # 4) X-Escola-Id inexistente retorna 404 (nao cai silenciosamente para escola 1)
+        st, _ = self.req("GET", "/api/sync/snapshot", headers=self.kh(escola_id=99999))
+        self.assertEqual(st, 404)
+
+        # 5) Itinerante (rede=1) mantem sessao.escola_id em /api/kiosk/sessao sem reenviar X-Escola-Id
+        st, u_it = self.req("POST", "/api/admin/usuarios",
+                            {"nome": "Bolsista Itin", "tipo": "docente", "tag_nfc": "04:10:20:30:40:50:60", "rede": True},
+                            headers=self.ah())
+        self.assertEqual(st, 200, u_it)
+        lg = self.login("04:10:20:30:40:50:60", disp="cyd-ebil-16", escola_id=esc_tag)
+        st, ses = self.req("GET", "/api/kiosk/sessao", headers=self.kh(lg["token"], disp="cyd-ebil-16"))
+        self.assertEqual(st, 200, ses)
+        self.assertEqual(ses["usuario"]["escola_id"], esc_tag)
+
+        # 6) criar_item_painel atomico: patrimonio duplicado nao deixa item orfao no banco
+        st, _ = self.req("PUT", "/api/admin/itens/1", {"numero_patrimonio": "PAT-UNICO-16"}, headers=self.ah())
+        self.assertEqual(st, 200)
+        st, _ = self.req("POST", "/api/admin/itens",
+                         {"item_tipo_id": 1, "rotulo": "Orfao", "qr_code": "DEX-ORFAO-16",
+                          "numero_patrimonio": "PAT-UNICO-16"}, headers=self.ah())
+        self.assertEqual(st, 409)
+        st, q_orf = self.req("GET", "/api/kiosk/consulta?codigo=DEX-ORFAO-16", headers=self.kh(tok_prof))
+        self.assertFalse(q_orf["encontrado"])
+
+        # 7) encerrar_aula com_pendencia em item removido_pendente nao falha e finaliza remocao
+        st, _ = self.req("POST", "/api/kiosk/aula/iniciar", {}, self.kh(tok_prof))
+        self.assertEqual(st, 200)
+        st, _ = self.req("POST", "/api/kiosk/movimentar",
+                         {"codigo": "DEX-0001", "origem": "qr", "modalidade": "bancada", "operacao": "emprestar"},
+                         self.kh(tok_prof))
+        self.assertEqual(st, 200)
+        # cancelar_aula com emprestimo aberto -> 409
+        st, aulas_r = self.req("GET", "/api/admin/aulas", headers=self.ah())
+        aula_aberta_id = aulas_r["aulas"][0]["id"]
+        st, _ = self.req("POST", f"/api/admin/aulas/{aula_aberta_id}/cancelar", {}, headers=self.ah())
+        self.assertEqual(st, 409)
+        # Marca item como removido_pendente e encerra aula com_pendencia
+        st, _ = self.req("DELETE", "/api/admin/itens/1", headers=self.ah())
+        self.assertEqual(st, 200)
+        st, enc = self.req("POST", "/api/kiosk/aula/encerrar", {"decisao": "com_pendencia"}, self.kh(tok_prof))
+        self.assertEqual(st, 200, enc)
+        st, c1 = self.req("GET", "/api/kiosk/consulta?codigo=DEX-0001", headers=self.kh(tok_prof))
+        self.assertEqual(c1["item"]["estado"], "removido")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@
 
   <!-- Cabecalho -->
   <text x="32" y="46" fill="#60a5fa" font-size="21" font-weight="bold">DEX0199 - PROJETO MECANICO 3D v2.0 (VALIDADO MANIFOLD &amp; DFM 0% SUPORTES)</text>
-  <text x="32" y="68" fill="#94a3b8" font-size="12.5">Unidades: mm | Mesa min.: 180x180 mm (Bambu A1 Mini / Ender 3) | Fixacao: Porcas M3 cativas (5.6 mm) | Optica OV2640 VGA: d = 175 mm | Massa PLA estimada: ~291 g</text>
+  <text x="32" y="68" fill="#94a3b8" font-size="12.5">Unidades: mm | Mesa min.: 180x180 mm (Bambu A1 Mini / Ender 3) | Fixacao: Porcas M3 cativas (5.6 mm) | Optica OV2640 VGA: d = 175 mm | Massa PLA estimada: ~292 g</text>
 
   <!-- ==================== VISTA FRONTAL (X vs Z) ==================== -->
   <g transform="translate(55, 108)">
@@ -72,7 +72,7 @@
     <text x="161.7" y="310.2" fill="#7dd3fc" font-size="10.5" text-anchor="middle">35 deg</text>
     <text x="161.7" y="326.7" fill="#bae6fd" font-size="8.5" text-anchor="middle">Z_min=28.0</text>
     <!-- DS3231 interno -->
-    <rect x="171.6" y="306.9" width="24.8" height="37.9" fill="#065f46" stroke="#34d399" stroke-width="1.2" stroke-dasharray="3,2"/>
+    <rect x="171.6" y="310.2" width="24.8" height="34.6" fill="#065f46" stroke="#34d399" stroke-width="1.2" stroke-dasharray="3,2"/>
 
     <!-- Pedestal Mastro (Y=124..166, Z=28..60) -->
     <rect x="204.6" y="297.0" width="69.3" height="52.8" fill="#115e59" stroke="#2dd4bf" stroke-width="1.8"/>
@@ -153,12 +153,12 @@
     <text x="18" y="26" fill="#60a5fa" font-size="13.5" font-weight="bold">LISTA DE PECAS v2.0 (100% MANIFOLD, ZERO SUPORTES, MESA 180x180 mm, PORCAS M3 CATIVAS)</text>
     <text x="18" y="50" fill="#e2e8f0" font-size="11.5">1. 01_base_e_berco_qr.stl         | 160.0 x 166.0 x  25.0 mm | 20576 tris | ~73.1 g | Imprimir invertida (Z=28 na mesa PEI)</text>
     <text x="18" y="70" fill="#e2e8f0" font-size="11.5">2. 02_painel_frontal_cyd_nfc.stl  | 160.0 x  54.0 x  56.0 mm |  1020 tris | ~36.9 g | Imprimir de face p/ baixo (35 deg)</text>
-    <text x="18" y="90" fill="#e2e8f0" font-size="11.5">3. 03_braco_camera_s3.stl         |  94.0 x 161.0 x 170.0 mm |  9804 tris | ~90.4 g | Imprimir deitado em X=0 (161x170mm)</text>
+    <text x="18" y="90" fill="#e2e8f0" font-size="11.5">3. 03_braco_camera_s3.stl         |  94.0 x 161.0 x 170.0 mm |  9776 tris | ~90.6 g | Imprimir deitado em X=0 (161x170mm)</text>
     <text x="18" y="110" fill="#e2e8f0" font-size="11.5">4. 04_pedestal_mastro.stl         |  42.0 x  42.0 x  32.0 mm |  2192 tris | ~25.7 g | Imprimir em pe (porcas M3 cativas)</text>
     <text x="18" y="130" fill="#e2e8f0" font-size="11.5">5. 05_tampa_inferior.stl          | 177.0 x 166.0 x   3.0 mm |  2652 tris | ~44.5 g | Imprimir invertida (rebaixos p/ cima)</text>
     <text x="18" y="150" fill="#e2e8f0" font-size="11.5">6. 06_tampa_painel.stl            | 160.0 x  31.0 x  56.0 mm |  4664 tris | ~15.8 g | Imprimir costas p/ baixo (Y=123)</text>
     <text x="18" y="170" fill="#e2e8f0" font-size="11.5">7. 07_tampa_s3.stl                |  72.0 x  56.0 x   3.0 mm |  1024 tris | ~ 5.1 g | Imprimir plana (Z=233 na mesa)</text>
-    <text x="18" y="204" fill="#fbbf24" font-size="11.5">Hardware Lab UnB: 24x parafusos M3x10/12mm + 16x porcas M3 comuns (sem insertos!) + 4x pes silicone O12mm + 500g lastro aco/arruelas</text>
+    <text x="18" y="204" fill="#fbbf24" font-size="11.5">Hardware Lab UnB: 28x parafusos M3x10/12mm + 16x porcas M3 comuns (sem insertos!) + 4x pes silicone O12mm + 500g lastro aco/arruelas</text>
     <text x="18" y="224" fill="#34d399" font-size="11.5">Optica OV2640 VGA (640x480) @ d=175mm: FOV 181x136mm (3.54 px/mm) | QR 20mm=3.37, 25mm=4.21, 30mm=5.05 px/mod | Cone 45 deg O10-&gt;18mm</text>
     <text x="18" y="244" fill="#38bdf8" font-size="11.5">Impressao FDM: PLA/PETG escuro fosco na base | Camada 0.20 mm | 3 perimetros | 20% Gyroid | ZERO suportes em todas as 7 pecas!</text>
   </g>

@@ -1,6 +1,6 @@
 # Hardware, Fiação Segura, Energia e Estrutura 3D Validada (v2.0)
 
-Este documento descreve a **versão v2.0 (enxuta, de baixo custo e validada computacionalmente)** do totem DEX0199, projetada para utilizar **exatamente as peças disponíveis no laboratório da UnB** (sem placa PCB customizada) e ser replicável nas **18 escolas do DF** antes do início das aulas.
+Este documento descreve a **versão v2.0 (enxuta, de baixo custo e validada computacionalmente)** do totem DEX0199, projetada para utilizar **exatamente as peças disponíveis no laboratório da UnB** (sem placa PCB customizada) e ser replicável nas **15 escolas públicas do DF + UnB** antes do início das aulas.
 
 > [!CAUTION]
 > **LEIA ANTES DE ENERGIZAR QUALQUER PLACA (2 REGRAS OBRIGATÓRIAS DE SEGURANÇA):**
@@ -113,25 +113,25 @@ A estrutura v2.0 foi completamente redesenhada para eliminar **todas** as 21 fal
 - **Fonte Única de Dimensões:** [dimensoes_v2.py](../../hardware/3d/dimensoes_v2.py)
 - **Kernel Manifold Puro (Python stdlib):** [cad_kernel.py](../../hardware/3d/cad_kernel.py)
 - **Gerador de STLs + SVG:** [gerar_stl.py](../../hardware/3d/gerar_stl.py)
-- **Espelho OpenSCAD 1:1:** [totem_dex0199.scad](../../hardware/3d/totem_dex0199.scad) (17/17 parâmetros sincronizados com `0,000 mm` de divergência)
+- **Espelho OpenSCAD 1:1:** [totem_dex0199.scad](../../hardware/3d/totem_dex0199.scad) (18/18 parâmetros sincronizados com `0,000 mm` de divergência)
 - **Auditoria Pré-Impressão:** [validar_3d.py](../../hardware/3d/validar_3d.py)
 
-### Tabela de Impressão das 7 Peças (`hardware/3d/stl/` — 0% Suportes)
+### Tabela de Impressão das 7 Peças (`hardware/3d/stl/`)
 
-| Arquivo STL | Peça | Orientação na Mesa (0% Suportes) | Dimensões na Mesa (mm) | Massa PLA est. |
+| Arquivo STL | Peça | Orientação na Mesa | Dimensões na Mesa (mm) | Massa PLA est. |
 | :--- | :--- | :--- | :---: | :---: |
-| [01_base_e_berco_qr.stl](../../hardware/3d/stl/01_base_e_berco_qr.stl) | Base + Berço QR aberto + Baias | **Invertida** (`Z=28` face do berço na PEI → fosco!) | `160,0 × 166,0 × 25,0` | ~73,1 g |
-| [02_painel_frontal_cyd_nfc.stl](../../hardware/3d/stl/02_painel_frontal_cyd_nfc.stl) | Painel 35° (CYD + PN532 + DS3231) | **Face frontal 35° para baixo** na mesa | `160,0 × 76,8 × 44,2` | ~36,9 g |
-| [03_braco_camera_s3.stl](../../hardware/3d/stl/03_braco_camera_s3.stl) | Braço traseiro-esquerdo + Cabeça S3 | **Deitado de lado** (`X=0` plano → fibras contínuas!) | `161,0 × 170,0 × 94,0` | ~90,4 g |
-| [04_pedestal_mastro.stl](../../hardware/3d/stl/04_pedestal_mastro.stl) | Pedestal do mastro (`32 mm` c/ duto) | **Em pé** (`Z=28` na mesa) | `42,0 × 42,0 × 32,0` | ~25,7 g |
-| [05_tampa_inferior.stl](../../hardware/3d/stl/05_tampa_inferior.stl) | Tampa inferior (pés silicone + orelhas) | **Invertida** (`Z=3` na mesa) | `177,0 × 166,0 × 3,0` | ~44,5 g |
-| [06_tampa_painel.stl](../../hardware/3d/stl/06_tampa_painel.stl) | Tampa traseira fechada + retentor NFC + grade SPK | **Costas planas** (`Y=123` na mesa) | `160,0 × 56,0 × 31,0` | ~15,8 g |
-| [07_tampa_s3.stl](../../hardware/3d/stl/07_tampa_s3.stl) | Tampa superior do cabeçote S3 (venezianas) | **Plana** (`Z=233` na mesa) | `72,0 × 56,0 × 3,0` | ~5,1 g |
-| [totem_completo_montado.stl](../../hardware/3d/stl/totem_completo_montado.stl) | Referência visual montada (**não imprimir**) | Apenas visualização | `177,0 × 166,0 × 233,1` | **~291,5 g** |
+| [01_base_e_berco_qr.stl](../../hardware/3d/stl/01_base_e_berco_qr.stl) | Base + Berço QR aberto + Baias | **Invertida** (`Z=28`, 0% suportes) | `160,0 × 166,0 × 25,0` | ~73,1 g |
+| [02_painel_frontal_cyd_nfc.stl](../../hardware/3d/stl/02_painel_frontal_cyd_nfc.stl) | Painel 35° (CYD + PN532 + DS3231) | **Face frontal 35° para baixo** (**suporte tree interno** sob berço DS3231/torres) | `160,0 × 76,8 × 44,2` | ~36,9 g |
+| [03_braco_camera_s3.stl](../../hardware/3d/stl/03_braco_camera_s3.stl) | Braço traseiro-esquerdo + Cabeça S3 | **Deitado de lado** (`X=0` plano, 0% suportes) | `161,0 × 170,0 × 94,0` | ~90,6 g |
+| [04_pedestal_mastro.stl](../../hardware/3d/stl/04_pedestal_mastro.stl) | Pedestal do mastro (`32 mm` c/ duto) | **Em pé** (`Z=28`, 0% suportes) | `42,0 × 42,0 × 32,0` | ~25,7 g |
+| [05_tampa_inferior.stl](../../hardware/3d/stl/05_tampa_inferior.stl) | Tampa inferior (pés silicone + orelhas) | **Invertida** (`Z=3`, 0% suportes) | `177,0 × 166,0 × 3,0` | ~44,5 g |
+| [06_tampa_painel.stl](../../hardware/3d/stl/06_tampa_painel.stl) | Tampa traseira fechada + retentor NFC + grade SPK | **Costas planas** (`Y=123`, 0% suportes) | `160,0 × 56,0 × 31,0` | ~15,8 g |
+| [07_tampa_s3.stl](../../hardware/3d/stl/07_tampa_s3.stl) | Tampa superior do cabeçote S3 (venezianas) | **Plana** (`Z=233`, 0% suportes) | `72,0 × 56,0 × 3,0` | ~5,1 g |
+| [totem_completo_montado.stl](../../hardware/3d/stl/totem_completo_montado.stl) | Referência visual montada (**não imprimir**) | Apenas visualização | `177,0 × 166,0 × 233,1` | **~291,6 g** |
 
 ### Parâmetros Recomendados no Fatiador (PrusaSlicer / OrcaSlicer / Bambu Studio / Cura)
-- **Material recomendado:** **PETG** (ou **PETG-V0 / ABS-FR** retardante a chama para implantação definitiva nas 18 escolas; evite PLA comum na cabeça da câmera em salas muito quentes). Cor **preta ou cinza-escuro fosco** na base para máximo contraste do QR Code.
-- **Camada:** `0,20 mm` · **Perímetros:** `3` · **Preenchimento:** `20%` Gyroid · **Suportes:** **DESLIGADO (`0%`)**.
+- **Material recomendado:** **PETG** (ou **PETG-V0 / ABS-FR** retardante a chama para implantação definitiva nas 15 escolas do DF; evite PLA comum na cabeça da câmera em salas muito quentes). Cor **preta ou cinza-escuro fosco** na base para máximo contraste do QR Code.
+- **Camada:** `0,20 mm` · **Perímetros:** `3` · **Preenchimento:** `20%` Gyroid · **Suportes:** **0% nas peças 01, 03, 04, 05, 06 e 07**; habilitar **suporte tree (somente na mesa)** apenas na Peça `02_painel_frontal_cyd_nfc.stl`.
 
 ### Resumo do Laudo Computacional (`python -B hardware/3d/validar_3d.py`)
 - **Topologia:** `0` arestas abertas, `0` arestas non-manifold, `1` shell conexo por peça, `0` triângulos degenerados.
@@ -139,7 +139,7 @@ A estrutura v2.0 foi completamente redesenhada para eliminar **todas** as 21 fal
 - **Alinhamento mecânico:** todos os **24 furos M3** acoplados com erro `0,000 mm`; dutos de cabos Base → Pedestal → Mastro → S3 e Base ↔ Painel verificados 100% desobstruídos por *ray-casting 3D*.
 - **Encaixes Lab UnB:** CYD com furos `78×42 mm`, janela assimétrica `+5,3 mm` e acesso USB/SD/RST livre; PN532 com parede lisa de `1,200 mm` e *keep-out* metálico `≥ 22,55 mm` livre para crachá CR80; DS3231 interno no painel com cabo I2C de `3,23 cm`; S3 com cavidade `66×38×26 mm`, colar óptico `8,4×8,4 mm` e cone anti-vinhetamento `45°`.
 - **Óptica (`OV2640 VGA 640×480 @ d = 175 mm`):** `FOV = 181 × 136 mm` (`3,53 px/mm`), lendo QRs de `20 mm` (`3,36 px/mód`), `25 mm` (`4,21 px/mód`) e `30 mm` (`5,05 px/mód`) com profundidade de campo cobrindo itens de `0` a `50,3 mm` de altura.
-- **Estabilidade (com lastro `500 g` + pés de silicone):** massa total `934 g`, força de deslizamento `7,79 N` e força de tombamento no topo `5,05 N` (toque na tela `14,37 N`).
+- **Estabilidade (com lastro `500 g` + pés de silicone):** massa total `934 g`, força de deslizamento `7,79 N` e força de tombamento no topo do painel (`Z = 84 mm`) `5,05 N` (no cabeçote S3 `Z = 233 mm`: `~1,82 N`; toque na tela `Z = 56 mm`: `14,37 N`).
 
 ---
 

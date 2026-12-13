@@ -1,13 +1,13 @@
 -- =====================================================================
--- 90 - Dados iniciais obrigatorios (schema_version = 3)
+-- 90 - Dados iniciais obrigatorios (schema_version = 4)
 -- =====================================================================
 
-INSERT INTO escola (id, uuid, nome, codigo) VALUES
-    (1, 'escola-padrao', 'Laboratório Maker', 'LAB01');
+INSERT INTO escola (id, uuid, nome, codigo, tipo) VALUES
+    (1, 'escola-padrao', 'Laboratório Maker', 'LAB01', 'laboratorio');
 
 INSERT INTO config (chave, valor, atualizado_em) VALUES
     ('escola_id', '1', datetime('now','localtime')),
-    ('schema_version', '3', datetime('now','localtime')),
+    ('schema_version', '4', datetime('now','localtime')),
     ('ultima_sync', '', datetime('now','localtime')),
     ('ultima_sync_ntp', '', datetime('now','localtime')),
     ('ttl_sessao_minutos', '5', datetime('now','localtime')),

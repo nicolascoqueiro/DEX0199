@@ -16,6 +16,7 @@ Este sistema utiliza e/ou integra os seguintes componentes de terceiros, cujos d
 | **TFT_eSPI** | MIT / FreeBSD | Driver do display TFT ILI9341 na placa ESP32-2432S028 (CYD) | https://github.com/Bodmer/TFT_eSPI |
 | **XPT2046_Touchscreen** | MIT License | Driver do touchscreen resistivo na CYD | https://github.com/PaulStoffregen/XPT2046_Touchscreen |
 | **Adafruit_PN532** | BSD-3-Clause | Comunicação SPI/I2C com o leitor NFC PN532 | https://github.com/adafruit/Adafruit-PN532 |
+| **Adafruit_BusIO** | MIT License | Camada de barramento I2C/SPI usada por `Adafruit_PN532` e `RTClib` | https://github.com/adafruit/Adafruit_BusIO |
 | **RTClib** | MIT License | Interface com o relógio de tempo real DS3231 | https://github.com/adafruit/RTClib |
 | **ArduinoJson** | MIT License | Serialização/desserialização JSON do catálogo e fila offline | https://arduinojson.org/ |
 

@@ -7,6 +7,13 @@ CREATE INDEX idx_item_fisico_tipo ON item_fisico(item_tipo_id);
 CREATE INDEX idx_item_fisico_escola ON item_fisico(escola_id, estado);
 CREATE INDEX idx_item_tipo_escola ON item_tipo(escola_id, ativo);
 CREATE INDEX idx_usuario_escola ON usuario(escola_id, ativo);
+CREATE INDEX idx_usuario_rede ON usuario(rede, ativo);
+CREATE INDEX idx_item_fisico_container ON item_fisico(container_id);
+CREATE INDEX idx_item_tipo_grupo ON item_tipo(escola_id, grupo_ge);
+CREATE INDEX idx_kit_composicao_kit ON kit_composicao(kit_tipo_id);
+CREATE UNIQUE INDEX idx_kit_composicao_unico ON kit_composicao(kit_tipo_id, componente_tipo_id, COALESCE(caixa, ''));
+CREATE INDEX idx_experiencia_escola_tipo ON experiencia(escola_id, tipo_atividade);
+CREATE INDEX idx_autorizacao_escola ON autorizacao_sessao(escola_id, monitor_id, revogada);
 
 CREATE INDEX idx_registro_data ON registro(data);
 CREATE INDEX idx_registro_tipo ON registro(tipo);

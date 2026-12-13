@@ -45,7 +45,7 @@ static volatile bool cameraOK = false;
 static int camWidth = 320;
 static int camHeight = 240;
 static uint32_t qrSeq = 0;
-static unsigned long qrEnviados = 0;
+static volatile unsigned long qrEnviados = 0;
 static unsigned long ultimoHeartbeatMs = 0;
 static unsigned long ultimoLogStatusMs = 0;
 
@@ -554,8 +554,8 @@ void setup() {
   cameraOK = iniciarCamera();
   enviarHeartbeatSerial();
 
-  // Task dedicada no Core 1 com 24 KB de stack para quirc
-  xTaskCreatePinnedToCore(taskLeitorQR, "qr_task", 24576, nullptr, 1, nullptr, 1);
+  // Task dedicada no Core 0 com 24 KB de stack para quirc (Core 1 livre para loop/status)
+  xTaskCreatePinnedToCore(taskLeitorQR, "qr_task", 24576, nullptr, 1, nullptr, 0);
 
   Serial.println("[S3] Pronta! Segure BOOT (GPIO 0) por 3 s para calibrar foco via SoftAP.");
 }

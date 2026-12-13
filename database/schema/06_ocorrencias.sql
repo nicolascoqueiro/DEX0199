@@ -25,5 +25,6 @@ CREATE TABLE ocorrencia (
     CHECK (
         (item_fisico_id IS NOT NULL AND item_tipo_id IS NULL) OR
         (item_fisico_id IS NULL AND item_tipo_id IS NOT NULL)
-    )
+    ),
+    CHECK (item_fisico_id IS NULL OR quantidade = 1)
 );

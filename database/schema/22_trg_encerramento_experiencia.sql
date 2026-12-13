@@ -19,6 +19,14 @@ BEGIN
       AND (SELECT COUNT(*) FROM emprestimo_aberto WHERE experiencia_id = NEW.id) > 0;
 END;
 
+CREATE TRIGGER trg_experiencia_cancelamento_valida
+BEFORE UPDATE OF status ON experiencia
+WHEN NEW.status = 'cancelada' AND OLD.status <> 'cancelada'
+BEGIN
+    SELECT RAISE(ABORT, 'Experiência com itens em aberto não pode ser cancelada')
+    WHERE (SELECT COUNT(*) FROM emprestimo_aberto WHERE experiencia_id = NEW.id) > 0;
+END;
+
 CREATE TRIGGER trg_experiencia_bloqueia_reabertura
 BEFORE UPDATE OF status ON experiencia
 WHEN OLD.status IN ('cancelada', 'encerrada') AND NEW.status <> OLD.status

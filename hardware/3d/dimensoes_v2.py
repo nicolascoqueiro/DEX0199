@@ -170,7 +170,7 @@ RTC_X1 = 89.5
 RTC_Y0 = 104.0                 # Y: 104.0 .. 119.0 (15.0 mm p/ modulo 14 mm)
 RTC_Y1 = 119.0
 RTC_Z0 = PANEL_Z0 + WALL       # 31.0
-RTC_Z1 = RTC_Z0 + 23.0         # 54.0 (23.0 mm)
+RTC_Z1 = RTC_Z0 + 21.0         # 52.0 (21.0 mm paredes do berco; 1.5 mm folga ate speaker Z=53.5!)
 
 # Tampa Traseira do Painel (Peca 06): 4 parafusos TODOS fora da sombra do mastro (X>42)!
 PANEL_LID_HOLES_XZ = [
@@ -276,8 +276,7 @@ LED_SHIFT_45 = S3_FLOOR_T      # 4.0 mm em X para 4.0 mm em Z = 45.0 deg exatos!
 # Janela lateral USB-C + botao BOOT na face direita (+X = 91..94)
 S3_USB_Y0 = QR_CY - 11.0       # 22.0 .. 44.0 (22.0 mm)
 S3_USB_Y1 = QR_CY + 11.0
-S3_USB_Z0 = S3_CAV_Z0 + 3.0    # 207.0 .. 227.0 (20.0 mm)
-S3_USB_Z1 = S3_Z1 - 3.0
+S3_USB_Z0 = S3_CAV_Z0 + 3.0    # 207.0 .. 230.0 (aberto ate o topo da tampa 07)
 
 # Abas externas da tampa S3 (Peca 07: 4x M3 fora da cavidade 66x38!)
 S3_TAB_Y0 = S3_Y0 - 6.0        # 5.0

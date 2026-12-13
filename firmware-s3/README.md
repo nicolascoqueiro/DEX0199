@@ -1,6 +1,6 @@
 # Firmware Estação Óptica (`ESP32-S3-CAM` — v3.0 Link Serial 1-Fio)
 
-Firmware universal (um único binário para todas as 18 escolas do DF) responsável pela leitura contínua de **QR Codes** na estação óptica `ESP32-S3-CAM` (OV2640 + `quirc` em FPU `float32`) e envio direto à CYD por **1 único fio UART** com checksum XOR-8 (`dex_link.h`).
+Firmware universal (um único binário para todas as 15 escolas públicas do DF + UnB) responsável pela leitura contínua de **QR Codes** na estação óptica `ESP32-S3-CAM` (OV2640 + `quirc` em FPU `float32`) e envio direto à CYD por **1 único fio UART** com checksum XOR-8 (`dex_link.h`).
 
 ## Arquitetura v3.0 (Wi-Fi 100% Desligado em Operação)
 - **Zero configuração por escola:** sem SSID, sem senha Wi-Fi, sem URL do servidor e sem API Key na S3.

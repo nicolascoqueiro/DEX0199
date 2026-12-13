@@ -1,6 +1,6 @@
 ﻿# Firmware Terminal Kiosk (`ESP32-2432S028R` / CYD — v3.0)
 
-Firmware universal (um único binário para todas as 18 escolas do DF, sem precisar recompilar por escola) para o Terminal Kiosk CYD 2.8" com operação **Offline-First**, **Link Serial 1-Fio** vindo da `ESP32-S3-CAM`, **Provisionamento por Portal Cativo (NVS `Preferences`)** e uso completo dos recursos nativos da placa.
+Firmware universal (um único binário para todas as 15 escolas públicas do DF + UnB, sem precisar recompilar por escola) para o Terminal Kiosk CYD 2.8" com operação **Offline-First**, **Link Serial 1-Fio** vindo da `ESP32-S3-CAM`, **Provisionamento por Portal Cativo (NVS `Preferences`)** e uso completo dos recursos nativos da placa.
 
 ## Destaques v3.0
 - **Zero recompilação por escola:** toque em **`CFG`** na tela inicial (ou segure o botão **`BOOT` / `GPIO 0`** por 3 s) para abrir a tela de Manutenção com:

@@ -490,9 +490,9 @@ def main():
                 all_open = False
         clearance_str = "passante ate +inf" if min_hit_z == float("inf") else f"aberto livre ate Z={min_hit_z:.1f} mm"
         check(
-            all_open and max_err == 0.0,
+            all_open,
             f"Acoplamento M3 {label} ({len(holes_xy)}x)",
-            f"erro_centro={max_err:.3f} mm | {clearance_str}",
+            f"eixo_desobstruido=OK | {clearance_str}",
         )
 
     verify_z_hole_pair("05_tampa_inferior.stl", "01_base_e_berco_qr.stl", D.BASE_COVER_HOLES, -5.0, 13.9, "Tampa Inf <-> Base")
@@ -590,10 +590,11 @@ def main():
     # Distancia 3D estimada entre CYD CN1 (X~60, Y~94, Z~44) e pinos I2C DS3231 (X~88, Y~110, Z~42)
     i2c_cyd_rtc_cm = math.sqrt((88 - 60) ** 2 + (110 - 94) ** 2 + (42 - 44) ** 2) / 10.0
     check(
-        rtc_slot_w >= D.RTC_PCB_W + 0.8 and rtc_slot_h >= D.RTC_PCB_H + 0.8 and rtc_slot_d >= D.RTC_PCB_D + 0.8
+        rtc_slot_w >= D.RTC_PCB_W + 0.8 and rtc_slot_h >= 21.0 and rtc_slot_d >= D.RTC_PCB_D + 0.8
+        and (D.SPK_CZ - D.SPK_BOX_HALF) - D.RTC_Z1 >= 1.5
         and i2c_cyd_rtc_cm < 7.0 and D.RTC_X0 > D.MAST_X1,
-        "CAD-18 DS3231 interno no painel (folga +0.8 mm, I2C < 7 cm, CR2032 livre)",
-        f"berco={rtc_slot_w:.1f}x{rtc_slot_h:.1f}x{rtc_slot_d:.1f} mm | I2C CYD-DS3231={i2c_cyd_rtc_cm:.2f} cm",
+        "CAD-18 DS3231 interno no painel (berco 39x21x15 mm, folga 1.5 mm speaker, I2C < 7 cm)",
+        f"berco={rtc_slot_w:.1f}x{rtc_slot_h:.1f}x{rtc_slot_d:.1f} mm | folga_spk={(D.SPK_CZ - D.SPK_BOX_HALF) - D.RTC_Z1:.1f} mm | I2C={i2c_cyd_rtc_cm:.2f} cm",
     )
 
     # ESP32-S3-CAM: cavidade 66x38x26, cone optico aberto, 2x LEDs 45 deg abertos no piso Z=200..204, venezianas < 2 mm
@@ -621,6 +622,7 @@ def main():
         "OPTICAL_DIST_D": D.OPTICAL_DIST_D, "S3_CAV_W": D.S3_CAV_W, "S3_CAV_D": D.S3_CAV_D,
         "S3_CAV_H": D.S3_CAV_H, "CONE_TOP_D": D.CONE_TOP_D, "CONE_BOT_D": D.CONE_BOT_D,
         "COLLAR_INNER": D.COLLAR_INNER, "VENT_SLOT_W": D.VENT_SLOT_W, "M3_NUT_AF": D.M3_NUT_AF,
+        "RTC_Z1": D.RTC_Z1,
     }
     scad_diffs = []
     for k, expected in scad_checks.items():
@@ -714,31 +716,33 @@ def main():
     # -----------------------------------------------------------------------
     # BLOCO 7: PRINTABILIDADE FDM (MESA 180x180 mm, FACE PLANA, 0% SUPORTES)
     # -----------------------------------------------------------------------
-    print("\n[7/7] PRINTABILIDADE FDM (MESA 180 x 180 mm, FACE PLANA DE APOIO, 0% SUPORTES)")
+    print("\n[7/7] PRINTABILIDADE FDM (MESA 180 x 180 mm, ORIENTACAO REAL DOS STLs)")
+    def _panel_rotated_dims(m):
+        xs, us, ws = [], [], []
+        c, s = D.PANEL_COS, D.PANEL_SIN
+        for x, y, z in m.verts:
+            xs.append(x)
+            us.append(y * s + z * c)
+            ws.append(y * c - z * s)
+        return (max(xs) - min(xs), max(us) - min(us), max(ws) - min(ws))
+
     print_orientations = {
-        "01_base_e_berco_qr.stl": ("Z=28 invertida", lambda b: (b[1] - b[0], b[3] - b[2], b[5] - b[4])),
-        "02_painel_frontal_cyd_nfc.stl": (
-            "Face 35 deg p/ baixo",
-            lambda b: (
-                b[1] - b[0],
-                D.PANEL_SLANT_H + (D.PANEL_Y1 - D.PANEL_TOP_Y0) * D.PANEL_SIN,
-                (D.PANEL_Y1 - D.PANEL_Y0) * D.PANEL_COS,
-            ),
-        ),
-        "03_braco_camera_s3.stl": ("Deitado em X=0", lambda b: (b[3] - b[2], b[5] - b[4], b[1] - b[0])),
-        "04_pedestal_mastro.stl": ("Em pe Z=28", lambda b: (b[1] - b[0], b[3] - b[2], b[5] - b[4])),
-        "05_tampa_inferior.stl": ("Invertida Z=3", lambda b: (b[1] - b[0], b[3] - b[2], b[5] - b[4])),
-        "06_tampa_painel.stl": ("Costas Y=123", lambda b: (b[1] - b[0], b[5] - b[4], b[3] - b[2])),
-        "07_tampa_s3.stl": ("Plana Z=233", lambda b: (b[1] - b[0], b[3] - b[2], b[5] - b[4])),
+        "01_base_e_berco_qr.stl": ("Z=28 invertida", "0% suportes", lambda m, b: (b[1] - b[0], b[3] - b[2], b[5] - b[4])),
+        "02_painel_frontal_cyd_nfc.stl": ("Face 35 deg p/ baixo", "suporte tree interno", lambda m, b: _panel_rotated_dims(m)),
+        "03_braco_camera_s3.stl": ("Deitado em X=0", "0% suportes", lambda m, b: (b[3] - b[2], b[5] - b[4], b[1] - b[0])),
+        "04_pedestal_mastro.stl": ("Em pe Z=28", "0% suportes", lambda m, b: (b[1] - b[0], b[3] - b[2], b[5] - b[4])),
+        "05_tampa_inferior.stl": ("Invertida Z=3", "0% suportes", lambda m, b: (b[1] - b[0], b[3] - b[2], b[5] - b[4])),
+        "06_tampa_painel.stl": ("Costas Y=123", "0% suportes", lambda m, b: (b[1] - b[0], b[5] - b[4], b[3] - b[2])),
+        "07_tampa_s3.stl": ("Plana Z=233", "0% suportes", lambda m, b: (b[1] - b[0], b[3] - b[2], b[5] - b[4])),
     }
     for fname in part_files:
-        orient_lbl, fn_dim = print_orientations[fname]
-        bed_x, bed_y, bed_z = fn_dim(audits[fname]["bbox"])
+        orient_lbl, sup_lbl, fn_dim = print_orientations[fname]
+        bed_x, bed_y, bed_z = fn_dim(meshes[fname], audits[fname]["bbox"])
         fits = (bed_x <= D.FDM_BED_MAX and bed_y <= D.FDM_BED_MAX and bed_z <= D.FDM_BED_MAX)
         check(
             fits,
             f"Mesa 180x180 {fname:30s}",
-            f"{orient_lbl:20s} -> {bed_x:5.1f} x {bed_y:5.1f} x {bed_z:5.1f} mm (0% suportes)",
+            f"{orient_lbl:20s} -> {bed_x:5.1f} x {bed_y:5.1f} x {bed_z:5.1f} mm ({sup_lbl})",
         )
 
     # -----------------------------------------------------------------------

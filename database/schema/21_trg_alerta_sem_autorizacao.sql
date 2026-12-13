@@ -9,10 +9,17 @@ WHEN NEW.tipo = 'emprestimo'
   AND NEW.autorizador_id IS NULL
   AND (SELECT tipo FROM usuario WHERE id = NEW.usuario_id) = 'monitor'
 BEGIN
-    INSERT INTO auditoria (data, escola_id, usuario_id, evento, detalhe, relogio_confiavel, alerta_central)
+    INSERT INTO auditoria (data, recebido_em, escola_id, usuario_id, evento, detalhe, relogio_confiavel, alerta_central)
     VALUES (
         NEW.data,
-        COALESCE((SELECT escola_id FROM usuario WHERE id = NEW.usuario_id), 1),
+        datetime('now','localtime'),
+        COALESCE(
+            (SELECT escola_id FROM item_fisico WHERE id = NEW.item_fisico_id),
+            (SELECT escola_id FROM item_tipo WHERE id = NEW.item_tipo_id),
+            (SELECT escola_id FROM experiencia WHERE id = NEW.experiencia_id),
+            (SELECT escola_id FROM usuario WHERE id = NEW.usuario_id),
+            1
+        ),
         NEW.usuario_id,
         'emprestimo_sem_autorizacao',
         json_object('registro_id', NEW.id, 'item_fisico_id', NEW.item_fisico_id,

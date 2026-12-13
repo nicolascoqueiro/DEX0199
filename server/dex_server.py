@@ -204,14 +204,15 @@ def r_ping(h, conn, ctx, q, corpo, m):
 @rota("POST", "/api/dispositivos/heartbeat", "dispositivo")
 def r_heartbeat(h, conn, ctx, q, corpo, m):
     esc = ctx.escola_id
-    if corpo.get("escola_id") not in (None, "") and not h.headers.get("X-Escola-Id"):
+    if corpo.get("escola_id") not in (None, "") and not h.headers.get("X-Escola-Id") and not ctx.dispositivo:
         try:
             eid = int(corpo.get("escola_id"))
             if conn.execute("SELECT 1 FROM escola WHERE id = ?", (eid,)).fetchone():
                 esc = eid
         except (TypeError, ValueError):
             pass
-    S.heartbeat(conn, corpo.get("id") or ctx.dispositivo, corpo.get("tipo", "outro"),
+    disp_id = ctx.dispositivo or corpo.get("id")
+    S.heartbeat(conn, disp_id, corpo.get("tipo", "outro"),
                 corpo.get("ip") or h.client_address[0], corpo.get("firmware"), corpo.get("info"),
                 escola_id=esc)
     return {"ok": True, "hora": agora(), "epoch": int(time.time())}
@@ -219,7 +220,7 @@ def r_heartbeat(h, conn, ctx, q, corpo, m):
 
 @rota("POST", "/api/camera/leitura", "dispositivo")
 def r_camera_leitura(h, conn, ctx, q, corpo, m):
-    disp = corpo.get("dispositivo") or ctx.dispositivo or "camera"
+    disp = ctx.dispositivo or corpo.get("dispositivo") or "camera"
     S.heartbeat(conn, disp, "camera", h.client_address[0], escola_id=ctx.escola_id)
     return S.registrar_leitura(conn, disp, corpo.get("codigo"), corpo.get("origem", "qr"),
                                consumida=corpo.get("consumida", False), escola_id=ctx.escola_id)
@@ -239,7 +240,7 @@ def r_sync_snapshot(h, conn, ctx, q, corpo, m):
 
 @rota("POST", "/api/sync/lote", "dispositivo")
 def r_sync_lote(h, conn, ctx, q, corpo, m):
-    disp = corpo.get("dispositivo") or ctx.dispositivo or "kiosk"
+    disp = ctx.dispositivo or corpo.get("dispositivo") or "kiosk"
     return S.sync_lote(conn, disp, corpo.get("eventos", []), escola_id=ctx.escola_id)
 
 
@@ -273,8 +274,8 @@ def r_k_logout(h, conn, ctx, q, corpo, m):
 @rota("GET", "/api/kiosk/sessao", "sessao")
 def r_k_sessao(h, conn, ctx, q, corpo, m):
     u = ctx.usuario
-    return {"ok": True, "usuario": {"id": u["id"], "nome": u["nome"], "tipo": u["tipo"], "escola_id": u["escola_id"]},
-            "perfil": S.PERFIL[u["tipo"]], "aula": S.resumo_aula(conn, u)}
+    return {"ok": True, "usuario": {"id": u["id"], "nome": u["nome"], "tipo": u["tipo"], "escola_id": ctx.escola_id},
+            "perfil": S.PERFIL[u["tipo"]], "aula": S.resumo_aula(conn, u, escola_id=ctx.escola_id)}
 
 
 @rota("GET", "/api/kiosk/itens", "sessao")
@@ -467,6 +468,47 @@ def r_a_tipo_edit(h, conn, ctx, q, corpo, m):
     return S.salvar_tipo(conn, corpo, int(m.group(1)), escola_id=esc, admin=ctx.admin)
 
 
+# ---- v4: consumo, composicao de kits, dados de extensao ----
+
+@rota("POST", r"/api/admin/tipos/(\d+)/consumo", "admin")
+def r_a_tipo_consumo(h, conn, ctx, q, corpo, m):
+    esc = _escola_admin(h, conn, ctx, q)
+    return S.registrar_consumo(conn, int(m.group(1)), corpo.get("quantidade"), corpo.get("observacao"),
+                               escola_id=esc, admin=ctx.admin)
+
+
+@rota("GET", r"/api/admin/tipos/(\d+)/kit", "admin")
+def r_a_kit(h, conn, ctx, q, corpo, m):
+    esc = _escola_admin(h, conn, ctx, q)
+    return S.listar_kit(conn, int(m.group(1)), escola_id=esc)
+
+
+@rota("POST", r"/api/admin/tipos/(\d+)/kit", "admin")
+def r_a_kit_salvar(h, conn, ctx, q, corpo, m):
+    esc = _escola_admin(h, conn, ctx, q)
+    return S.salvar_kit_componente(conn, int(m.group(1)), corpo, escola_id=esc, admin=ctx.admin)
+
+
+@rota("DELETE", r"/api/admin/tipos/(\d+)/kit/(\d+)", "admin")
+def r_a_kit_remover(h, conn, ctx, q, corpo, m):
+    esc = _escola_admin(h, conn, ctx, q)
+    return S.remover_kit_componente(conn, int(m.group(1)), int(m.group(2)), escola_id=esc, admin=ctx.admin)
+
+
+@rota("PUT", r"/api/admin/aulas/(\d+)", "admin")
+def r_a_aula_dados(h, conn, ctx, q, corpo, m):
+    esc = _escola_admin(h, conn, ctx, q)
+    return S.atualizar_dados_aula(conn, int(m.group(1)), corpo, escola_id=esc, admin=ctx.admin)
+
+
+@rota("GET", "/api/admin/relatorios/publico", "admin")
+def r_a_rel_publico(h, conn, ctx, q, corpo, m):
+    # Superadmin pode pedir a rede inteira com ?rede=1
+    if _q(q, "rede") == "1" and ctx.admin.get("escola_id") is None:
+        return S.relatorio_publico(conn, None)
+    return S.relatorio_publico(conn, _escola_admin(h, conn, ctx, q))
+
+
 @rota("GET", "/api/admin/itens", "admin")
 def r_a_itens(h, conn, ctx, q, corpo, m):
     esc = _escola_admin(h, conn, ctx, q)
@@ -602,12 +644,18 @@ def r_a_exportar_csv(h, conn, ctx, q, corpo, m):
 @rota("GET", "/api/admin/config", "admin")
 def r_a_config(h, conn, ctx, q, corpo, m):
     esquema = "https" if h.server.tls_ativo else "http"
-    return {"ok": True, "config": S.obter_config(conn), "api_key": h.server.cfg["api_key"],
+    eh_super = ctx.admin.get("escola_id") is None
+    resp = {"ok": True, "config": S.obter_config(conn), "somente_leitura": not eh_super,
             "ips": ips_locais(), "porta": h.server.server_address[1], "esquema": esquema}
+    if eh_super:
+        resp["api_key"] = h.server.cfg["api_key"]
+    return resp
 
 
 @rota("PUT", "/api/admin/config", "admin")
 def r_a_config_salvar(h, conn, ctx, q, corpo, m):
+    if ctx.admin.get("escola_id") is not None:
+        raise S.ErroNegocio("Apenas o superadmin da rede pode alterar configuracoes globais", 403)
     esc = _escola_admin(h, conn, ctx, q)
     return S.salvar_config(conn, corpo, admin=ctx.admin, escola_id=esc)
 
@@ -692,27 +740,33 @@ class Handler(BaseHTTPRequestHandler):
         if ascii_only:
             obj = S.ascii_para_display(obj)
         dados = json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8")
+        hdrs = headers or []
+        tem_etag = any(k.lower() == "etag" for k, _ in hdrs)
         self.send_response(status)
         self._cabecalhos_seguranca()
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(dados)))
-        self.send_header("Cache-Control", "no-store")
-        for k, v in (headers or []):
+        self.send_header("Cache-Control", "no-cache" if tem_etag else "no-store")
+        for k, v in hdrs:
             self.send_header(k, v)
         self.end_headers()
-        self.wfile.write(dados)
+        if self.command != "HEAD":
+            self.wfile.write(dados)
 
     def _raw(self, status, dados, content_type=None, headers=None):
+        hdrs = headers or []
+        tem_etag = any(k.lower() == "etag" for k, _ in hdrs)
         self.send_response(status)
         self._cabecalhos_seguranca(eh_html=bool(content_type and content_type.startswith("text/html")))
         if content_type:
             self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(dados)))
-        self.send_header("Cache-Control", "no-store")
-        for k, v in (headers or []):
+        if status not in (204, 304):
+            self.send_header("Content-Length", str(len(dados)))
+        self.send_header("Cache-Control", "no-cache" if (status == 304 or tem_etag) else "no-store")
+        for k, v in hdrs:
             self.send_header(k, v)
         self.end_headers()
-        if dados:
+        if dados and self.command != "HEAD" and status not in (204, 304):
             self.wfile.write(dados)
 
     def _arquivo(self, caminho, nome_download=None):
@@ -729,6 +783,8 @@ class Handler(BaseHTTPRequestHandler):
         if nome_download:
             self.send_header("Content-Disposition", 'attachment; filename="%s"' % nome_download)
         self.end_headers()
+        if self.command == "HEAD":
+            return
         with open(caminho, "rb") as f:
             while True:
                 bloco = f.read(65536)
@@ -760,7 +816,8 @@ class Handler(BaseHTTPRequestHandler):
         host = self.headers.get("Host")
         if origin and host:
             p = urlparse(origin)
-            if p.netloc and p.netloc.lower() == host.lower():
+            esquema_esp = "https" if self.server.tls_ativo else "http"
+            if p.scheme == esquema_esp and p.netloc and p.netloc.lower() == host.lower():
                 return True
         return False
 
@@ -900,17 +957,22 @@ class Handler(BaseHTTPRequestHandler):
                 ok_key, disp_row = self._api_key_ok(conn, dispositivo)
                 if not ok_key:
                     return self._json(401, {"ok": False, "msg": "API key invalida"}, ascii_only=True)
+                escola_explicita = None
                 if disp_row is not None:
                     ctx.escola_id = int(disp_row["escola_id"])
+                    escola_explicita = ctx.escola_id
                 elif self.headers.get("X-Escola-Id"):
                     try:
                         eid = int(self.headers.get("X-Escola-Id"))
-                        if conn.execute("SELECT 1 FROM escola WHERE id = ?", (eid,)).fetchone():
-                            ctx.escola_id = eid
                     except ValueError:
                         raise S.ErroNegocio("X-Escola-Id invalido", 400)
+                    if conn.execute("SELECT 1 FROM escola WHERE id = ?", (eid,)).fetchone() is None:
+                        raise S.ErroNegocio("Escola nao encontrada", 404)
+                    ctx.escola_id = eid
+                    escola_explicita = eid
                 if acesso == "sessao":
-                    ctx = S.autenticar(conn, self.headers.get("X-Sessao"), dispositivo)
+                    ctx = S.autenticar(conn, self.headers.get("X-Sessao"), dispositivo,
+                                       escola_dispositivo=escola_explicita)
 
             # 3) Leitura e validacao do corpo JSON (apos autenticacao!)
             corpo = self._ler_corpo()
@@ -946,8 +1008,10 @@ class Handler(BaseHTTPRequestHandler):
             admin = self._autenticar_admin(conn)
             if admin is None:
                 return self._json(401, {"ok": False, "msg": "Sessao administrativa ausente ou expirada"})
+            if admin.get("escola_id") is not None:
+                return self._json(403, {"ok": False, "msg": "Apenas o superadmin da rede pode baixar o backup completo"})
             S.auditar(conn, None, "backup_download", {"ip": self.client_address[0]},
-                      admin_id=admin["id"], escola_id=(admin["escola_id"] or 1))
+                      admin_id=admin["id"], escola_id=1)
         finally:
             conn.close()
 
@@ -1025,11 +1089,12 @@ def main(argv=None):
     ap.add_argument("--db", default=cfg["db"] or caminho_padrao_db(), help="caminho do arquivo SQLite")
     ap.add_argument("--reset", action="store_true", help="apaga e recria o banco")
     ap.add_argument("--sem-demo", action="store_true", help="nao insere dados de demonstracao ao criar o banco")
+    ap.add_argument("--kit-ge1", action="store_true", help="carrega catalogo e composicao do Kit Robotica GE1 (escola 1)")
     args = ap.parse_args(argv)
     cfg.update({"porta": args.porta, "host": args.host})
 
     banco = Banco(args.db)
-    criado = banco.inicializar(demo=not args.sem_demo, reset=args.reset)
+    criado = banco.inicializar(demo=not args.sem_demo, reset=args.reset, kit_ge1=args.kit_ge1)
     srv = criar_servidor(cfg, banco)
 
     parar = threading.Event()

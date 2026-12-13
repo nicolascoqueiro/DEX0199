@@ -33,6 +33,7 @@
 
   <!-- APLICACAO PRINCIPAL -->
   <div id="app-shell" class="hidden">
+    <a href="#conteudo-principal" class="skip-link">Pular para o conteúdo principal</a>
     <header class="topbar">
       <div class="brand">
         <span class="logo">DEX0199</span>
@@ -44,7 +45,7 @@
         <span id="status-servidor" class="badge badge-ok" role="status" aria-live="polite">Online</span>
         <span id="hora-servidor" class="mono">--:--:--</span>
         <span id="admin-usuario-label" class="hint-inline"></span>
-        <a href="/backup.db" class="btn btn-sm" id="btn-backup">Baixar Backup (.db)</a>
+        <button type="button" class="btn btn-sm hidden" id="btn-backup">Baixar Backup (.db)</button>
         <button type="button" class="btn btn-sm" id="btn-alterar-senha">Senha</button>
         <button type="button" class="btn btn-sm btn-danger" id="btn-sair">Sair</button>
       </div>
@@ -57,21 +58,21 @@
 
     <div class="layout">
       <nav class="sidebar" id="nav-tabs" role="tablist" aria-label="Seções do painel">
-        <button type="button" class="nav-btn active" role="tab" aria-selected="true" aria-controls="tab-resumo" data-tab="resumo">Visão Geral</button>
-        <button type="button" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-emprestimos" data-tab="emprestimos">Empréstimos <span class="pill" id="pill-emp">0</span></button>
-        <button type="button" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-itens" data-tab="itens">Inventário</button>
-        <button type="button" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-tipos" data-tab="tipos">Tipos &amp; Estoque</button>
-        <button type="button" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-aulas" data-tab="aulas">Aulas (Experiências)</button>
-        <button type="button" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-ocorrencias" data-tab="ocorrencias">Ocorrências <span class="pill" id="pill-oco">0</span></button>
-        <button type="button" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-usuarios" data-tab="usuarios">Usuários (Crachás)</button>
-        <button type="button" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-conferencias" data-tab="conferencias">Conferências</button>
-        <button type="button" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-historico" data-tab="historico">Histórico</button>
-        <button type="button" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-auditoria" data-tab="auditoria">Auditoria &amp; Alertas <span class="pill pill-warn" id="pill-alerta">0</span></button>
-        <button type="button" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-quarentena" data-tab="quarentena">Quarentena Sync <span class="pill pill-warn" id="pill-quar">0</span></button>
-        <button type="button" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-config" data-tab="config">Configuração &amp; Teste</button>
+        <button type="button" id="tab-btn-resumo" class="nav-btn active" role="tab" aria-selected="true" aria-controls="tab-resumo" data-tab="resumo">Visão Geral</button>
+        <button type="button" id="tab-btn-emprestimos" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-emprestimos" data-tab="emprestimos">Empréstimos <span class="pill" id="pill-emp">0</span></button>
+        <button type="button" id="tab-btn-itens" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-itens" data-tab="itens">Inventário</button>
+        <button type="button" id="tab-btn-tipos" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-tipos" data-tab="tipos">Tipos &amp; Estoque</button>
+        <button type="button" id="tab-btn-aulas" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-aulas" data-tab="aulas">Aulas (Experiências)</button>
+        <button type="button" id="tab-btn-ocorrencias" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-ocorrencias" data-tab="ocorrencias">Ocorrências <span class="pill" id="pill-oco">0</span></button>
+        <button type="button" id="tab-btn-usuarios" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-usuarios" data-tab="usuarios">Usuários (Crachás)</button>
+        <button type="button" id="tab-btn-conferencias" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-conferencias" data-tab="conferencias">Conferências</button>
+        <button type="button" id="tab-btn-historico" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-historico" data-tab="historico">Histórico</button>
+        <button type="button" id="tab-btn-auditoria" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-auditoria" data-tab="auditoria">Auditoria &amp; Alertas <span class="pill pill-warn" id="pill-alerta">0</span></button>
+        <button type="button" id="tab-btn-quarentena" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-quarentena" data-tab="quarentena">Quarentena Sync <span class="pill pill-warn" id="pill-quar">0</span></button>
+        <button type="button" id="tab-btn-config" class="nav-btn" role="tab" aria-selected="false" aria-controls="tab-config" data-tab="config">Configuração &amp; Teste</button>
       </nav>
 
-      <main class="content">
+      <main class="content" id="conteudo-principal" tabindex="-1">
         <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
         <!-- VISAO GERAL -->
@@ -167,6 +168,7 @@
           <div class="section-head">
             <h1>Aulas (Experiências Pedagógicas)</h1>
             <div class="actions">
+              <button type="button" class="btn btn-sm" id="btn-rel-publico">Relatório Público Atingido</button>
               <button type="button" class="btn btn-sm" id="btn-export-aulas">Exportar CSV</button>
               <button type="button" class="btn btn-sm" id="btn-atualizar-aulas">Atualizar</button>
             </div>
@@ -284,7 +286,8 @@
           <h1>Configuração &amp; Simulador de Leitura</h1>
           <div class="grid-2">
             <div class="card">
-              <h2>Parâmetros do Laboratório</h2>
+              <h2>Parâmetros Globais da Rede</h2>
+              <p class="hint" id="cfg-escopo-hint">Alterações aqui aplicam-se a todas as escolas da Rede DF (somente superadmin).</p>
               <form id="form-config">
                 <div class="field">
                   <label for="cfg-ttl-sessao">TTL da sessão no Kiosk (minutos)</label>

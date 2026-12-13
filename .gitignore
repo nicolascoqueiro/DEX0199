@@ -13,8 +13,6 @@ server/backups/
 Thumbs.db
 
 # Segredos locais de implantacao (copie de server/config.example.json).
-# Para evitar commitar credenciais reais em producao nas escolas do DF, use:
-#   git update-index --skip-worktree server/config.json firmware-cyd/config.h firmware-s3/config.h
-# server/config.json
-# firmware-cyd/config.h
-# firmware-s3/config.h
+server/config.json
+# Para evitar commitar credenciais Wi-Fi locais nos firmwares, use:
+#   git update-index --skip-worktree firmware-cyd/config.h firmware-s3/config.h

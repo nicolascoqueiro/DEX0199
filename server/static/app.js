@@ -10,11 +10,31 @@ let abaAtual = "resumo";
 
 const itensMap = new Map();
 const tiposMap = new Map();
+const aulasMap = new Map();
 const usuariosMap = new Map();
 const ocorrenciasMap = new Map();
 const quarentenaMap = new Map();
 const escolasMap = new Map();
 const adminsMap = new Map();
+
+const GRUPOS_GE = ["GE1", "GE2", "GE3", "GE4", "GE5", "GE6", "GE7", "GE8", "GE9"];
+const ROTULOS_PERFIL = { docente: "Docente", monitor: "Monitor", admin: "Administrador" };
+const ROTULOS_ATIVIDADE = {
+  aula_regular: "Aula regular",
+  unboxing: "Unboxing pedagógico",
+  oficina_rpg: "Oficina RPG",
+  formacao_docente: "Formação docente",
+  manutencao: "Manutenção",
+  outro: "Outro",
+};
+const ROTULOS_DECISAO = {
+  sem_pendencia: "Sem pendências",
+  devolver_depois: "Devolver depois",
+  com_pendencia: "Com pendência",
+};
+const ROTULOS_NATUREZA = { permanente: "Permanente", consumivel: "Consumível", kit: "Kit" };
+const ROTULOS_TIPO_ESCOLA = { escola: "Escola", universidade: "Universidade", laboratorio: "Laboratório" };
+let modalUltimoFoco = null;
 
 const paginacao = {
   itens: { limit: 50, offset: 0, total: 0 },
@@ -56,6 +76,8 @@ let toastTimer = null;
 function toast(msg, erro = false) {
   const el = document.getElementById("toast");
   if (!el) return;
+  el.setAttribute("role", erro ? "alert" : "status");
+  el.setAttribute("aria-live", erro ? "assertive" : "polite");
   el.textContent = msg;
   el.className = "toast " + (erro ? "err" : "ok");
   clearTimeout(toastTimer);
@@ -133,20 +155,29 @@ function cancelarAnterior(chave) {
 
 function badgeEstado(estado) {
   const map = {
-    disponivel: "badge-ok",
-    emprestado: "badge-info",
-    manutencao: "badge-warn",
-    perdido: "badge-danger",
-    removido: "badge-muted",
-    removido_pendente: "badge-warn",
-    aberta: "badge-warn",
-    parcial: "badge-warn",
-    resolvida: "badge-ok",
-    encerrada: "badge-muted",
-    cancelada: "badge-danger",
-    baixa_ocorrencia: "badge-danger",
+    disponivel: ["badge-ok", "Disponível"],
+    emprestado: ["badge-info", "Emprestado"],
+    manutencao: ["badge-warn", "Manutenção"],
+    perdido: ["badge-danger", "Perdido"],
+    removido: ["badge-muted", "Removido"],
+    removido_pendente: ["badge-warn", "Remoção pendente"],
+    aberta: ["badge-warn", "Aberta"],
+    parcial: ["badge-warn", "Parcial"],
+    resolvida: ["badge-ok", "Resolvida"],
+    encerrada: ["badge-muted", "Encerrada"],
+    cancelada: ["badge-danger", "Cancelada"],
+    baixa_ocorrencia: ["badge-danger", "Baixa por ocorrência"],
+    inventario_leitura: ["badge-info", "Leitura conferência"],
+    inventario_faltante: ["badge-danger", "Item faltante"],
+    emprestimo: ["badge-info", "Empréstimo"],
+    devolucao: ["badge-ok", "Devolução"],
+    ocorrencia: ["badge-warn", "Ocorrência"],
+    cadastro: ["badge-ok", "Cadastro"],
+    remocao: ["badge-muted", "Remoção"],
+    feedback: ["badge-info", "Feedback"],
   };
-  return `<span class="badge ${map[estado] || "badge-muted"}">${esc(estado)}</span>`;
+  const par = map[estado];
+  return `<span class="badge ${par ? par[0] : "badge-muted"}">${esc(par ? par[1] : estado)}</span>`;
 }
 
 function renderPaginacao(elId, chave, onMudar) {
@@ -191,6 +222,10 @@ async function copiarTexto(texto) {
   } catch (_) {}
   const ta = document.createElement("textarea");
   ta.value = texto;
+  ta.setAttribute("aria-hidden", "true");
+  ta.style.position = "fixed";
+  ta.style.left = "-9999px";
+  ta.style.opacity = "0";
   document.body.appendChild(ta);
   ta.select();
   document.execCommand("copy");
@@ -204,7 +239,16 @@ async function copiarTexto(texto) {
 
 function mostrarTelaLogin(aviso = "") {
   pararPolling();
+  fecharModal();
   adminAtual = null;
+  tiposCache = [];
+  abaAtual = "resumo";
+  Object.values(paginacao).forEach((p) => { p.offset = 0; p.total = 0; });
+  [itensMap, tiposMap, aulasMap, usuariosMap, ocorrenciasMap, quarentenaMap, escolasMap, adminsMap].forEach((m) => m.clear());
+  ["filtro-item-busca", "filtro-item-tipo", "filtro-item-estado", "filtro-hist-busca", "filtro-hist-tipo"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  });
   document.getElementById("app-shell").classList.add("hidden");
   document.getElementById("login-screen").classList.remove("hidden");
   const errEl = document.getElementById("login-erro");
@@ -218,6 +262,13 @@ function mostrarTelaLogin(aviso = "") {
   if (inp) inp.focus();
 }
 
+function atualizarTituloSeletorEscola() {
+  const sel = document.getElementById("seletor-escola");
+  if (!sel) return;
+  const opt = sel.options[sel.selectedIndex];
+  sel.title = opt ? opt.textContent : "Escola selecionada";
+}
+
 function entrarNoPainel(admin, escolas) {
   adminAtual = admin;
   escolasCache = escolas || [];
@@ -226,6 +277,7 @@ function entrarNoPainel(admin, escolas) {
 
   document.getElementById("admin-usuario-label").textContent = admin.nome + " (" + admin.usuario + ")";
   document.getElementById("banner-senha-padrao").classList.toggle("hidden", !admin.trocar_senha);
+  document.getElementById("btn-backup").classList.toggle("hidden", !admin.superadmin);
 
   // Seletor de escola
   const sel = document.getElementById("seletor-escola");
@@ -241,12 +293,13 @@ function entrarNoPainel(admin, escolas) {
     sel.disabled = escolasCache.length <= 1;
   }
   sel.value = String(escolaAtual);
+  atualizarTituloSeletorEscola();
 
   // Secao multi-escola apenas para superadmin DF
   document.getElementById("sec-rede-df").classList.toggle("hidden", !admin.superadmin);
 
   ultimaAssinaturaLeituras = "";
-  carregarAba(abaAtual);
+  selecionarAba("resumo");
   iniciarPolling();
 }
 
@@ -264,10 +317,15 @@ async function fazerLogin(ev) {
   const btn = document.getElementById("btn-login-submit");
   const errEl = document.getElementById("login-erro");
   errEl.classList.add("hidden");
+  const usuario = document.getElementById("login-usuario").value.trim();
+  const senha = document.getElementById("login-senha").value;
+  if (!usuario || !senha) {
+    errEl.textContent = "Informe usuário e senha.";
+    errEl.classList.remove("hidden");
+    return;
+  }
   await comBotaoOcupado(btn, async () => {
     try {
-      const usuario = document.getElementById("login-usuario").value.trim();
-      const senha = document.getElementById("login-senha").value;
       const r = await api("/api/admin/auth/login", {
         method: "POST",
         body: { usuario, senha },
@@ -428,7 +486,8 @@ function formatarBadgesDispositivo(d) {
 }
 
 async function carregarResumo() {
-  const r = await api("/api/admin/resumo");
+  const signal = cancelarAnterior("resumo");
+  const r = await api("/api/admin/resumo", { signal });
   document.getElementById("hora-servidor").textContent = r.hora;
   document.getElementById("pill-emp").textContent = r.emprestimos_abertos;
   document.getElementById("pill-oco").textContent = r.ocorrencias_abertas;
@@ -438,7 +497,7 @@ async function carregarResumo() {
   const est = r.itens_por_estado || {};
   document.getElementById("resumo-cards").innerHTML = `
     <div class="stat-card"><div class="stat-label">Itens Ativos</div><div class="stat-val">${r.total_itens}</div>
-      <div class="stat-sub">${est.disponivel || 0} disp. / ${est.emprestado || 0} empr. / ${est.manutencao || 0} manut. / ${est.perdido || 0} perd.</div></div>
+      <div class="stat-sub">${est.disponivel || 0} disponíveis · ${est.emprestado || 0} emprestados · ${est.manutencao || 0} manutenção · ${est.perdido || 0} perdidos</div></div>
     <div class="stat-card"><div class="stat-label">Empréstimos Abertos</div><div class="stat-val">${r.emprestimos_abertos}</div>
       <div class="stat-sub">${r.emprestimos_atrasados} atrasado(s)</div></div>
     <div class="stat-card"><div class="stat-label">Aulas Abertas</div><div class="stat-val">${r.aulas_abertas.length}</div>
@@ -489,7 +548,8 @@ async function carregarResumo() {
 // ---------------------------------------------------------------------------
 
 async function carregarEmprestimos() {
-  const { emprestimos } = await api("/api/admin/emprestimos");
+  const signal = cancelarAnterior("emprestimos");
+  const { emprestimos } = await api("/api/admin/emprestimos", { signal });
   document.getElementById("lista-emprestimos").innerHTML = emprestimos.length
     ? `<div class="table-wrap"><table><thead><tr><th>Item</th><th>Modalidade</th><th>Responsável</th><th>Turma / Equipe</th><th>Aula</th><th>Desde</th><th>Prazo</th><th></th></tr></thead><tbody>` +
       emprestimos.map((e) => `<tr>
@@ -506,7 +566,8 @@ async function carregarEmprestimos() {
 }
 
 async function devolverItem(id, btn) {
-  if (!confirm("Registrar devolução deste item pelo painel?")) return;
+  const ok = await confirmarAcao("Confirmar Devolução", "Registrar devolução deste item pelo painel?");
+  if (!ok) return;
   await comBotaoOcupado(btn, async () => {
     const r = await api(`/api/admin/itens/${id}/devolver`, { method: "POST" });
     toast(r.msg);
@@ -542,20 +603,26 @@ async function carregarItens() {
   tiposCache = resTipos.tipos;
   atualizarSelectTiposFiltro();
   p.total = resItens.total;
+  if (p.offset > 0 && p.offset >= p.total) {
+    p.offset = Math.max(0, Math.floor((p.total - 1) / p.limit) * p.limit);
+    return carregarItens();
+  }
 
   itensMap.clear();
   resItens.itens.forEach((i) => itensMap.set(String(i.id), i));
 
   document.getElementById("lista-itens").innerHTML = resItens.itens.length
-    ? `<div class="table-wrap"><table><thead><tr><th>Rótulo / Obs.</th><th>Tipo</th><th>Tag NFC</th><th>QR Code</th><th>Estado</th><th>Ações</th></tr></thead><tbody>` +
+    ? `<div class="table-wrap"><table><thead><tr><th>Rótulo / Obs.</th><th>Tipo</th><th>Patrimônio / Caixa</th><th>Tag NFC</th><th>QR Code</th><th>Estado</th><th>Ações</th></tr></thead><tbody>` +
       resItens.itens.map((i) => {
         const podeRemover = i.estado !== "removido" && i.estado !== "removido_pendente";
+        const contNome = i.container_id ? (itensMap.get(String(i.container_id))?.rotulo || ("Caixa #" + i.container_id)) : "";
         return `<tr>
           <td><strong>${esc(i.rotulo)}</strong>
             ${i.responsavel ? `<br><span class="hint">Com ${esc(i.responsavel)} (${esc(i.modalidade)}${i.turma_beneficiario ? " — " + esc(i.turma_beneficiario) : ""})</span>` : ""}
             ${i.observacao ? `<br><span class="hint">Obs: ${esc(i.observacao)}</span>` : ""}
           </td>
           <td>${esc(i.tipo_nome)}</td>
+          <td class="mono">${esc(i.numero_patrimonio || "-")}${contNome ? `<br><span class="hint">Em: ${esc(contNome)}</span>` : ""}</td>
           <td class="mono">${esc(i.tag_nfc || "-")}</td>
           <td class="mono">${esc(i.qr_code || "-")}</td>
           <td>${badgeEstado(i.estado)}</td>
@@ -573,15 +640,23 @@ async function carregarItens() {
 function abrirModalItem(item = null) {
   const tiposIndiv = tiposCache.filter((t) => !t.controla_quantidade && t.ativo);
   const opts = tiposIndiv.map((t) => `<option value="${t.id}" ${item && item.item_tipo_id === t.id ? "selected" : ""}>${esc(t.nome)}</option>`).join("");
+  const optsCont = `<option value="">Nenhum (item solto)</option>` +
+    Array.from(itensMap.values())
+      .filter((c) => (!item || c.id !== item.id) && c.estado !== "removido" && c.estado !== "removido_pendente")
+      .map((c) => `<option value="${c.id}" ${item && item.container_id === c.id ? "selected" : ""}>${esc(c.rotulo)}</option>`).join("");
   abrirModal(item ? "Editar Item" : "Novo Item Individual", `
     <form id="form-item">
       ${!item ? `<div class="field"><label for="f-item-tipo">Tipo de Item</label><select id="f-item-tipo" required>${opts}</select></div>` : ""}
       <div class="field"><label for="f-item-rotulo">Rótulo (deixe vazio para numerar automaticamente)</label>
         <input type="text" id="f-item-rotulo" value="${esc(item ? item.rotulo : "")}" placeholder="Ex: Arduino Uno #3"></div>
       <div class="field"><label for="f-item-nfc">Tag NFC (opcional se houver QR)</label>
-        <input type="text" id="f-item-nfc" value="${esc(item ? item.tag_nfc : "")}" placeholder="Ex: AA:BB:CC:DD"></div>
+        <input type="text" id="f-item-nfc" value="${esc(item ? item.tag_nfc : "")}" placeholder="Ex: 04:AA:BB:CC:DD:EE:01"></div>
       <div class="field"><label for="f-item-qr">QR Code (opcional se houver NFC)</label>
         <input type="text" id="f-item-qr" value="${esc(item ? item.qr_code : "")}" placeholder="Ex: DEX-0010"></div>
+      <div class="field"><label for="f-item-pat">Número de Patrimônio / Tombamento (opcional)</label>
+        <input type="text" id="f-item-pat" value="${esc(item ? item.numero_patrimonio : "")}" placeholder="Ex: UNB-2026-001"></div>
+      <div class="field"><label for="f-item-cont">Guardado na Caixa / Kit (opcional)</label>
+        <select id="f-item-cont">${optsCont}</select></div>
       <div class="field"><label for="f-item-obs">Observação</label>
         <input type="text" id="f-item-obs" value="${esc(item ? item.observacao : "")}"></div>
       <button class="btn btn-primary" type="submit">Salvar</button>
@@ -591,10 +666,13 @@ function abrirModalItem(item = null) {
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const btn = form.querySelector('button[type="submit"]');
+    const contVal = document.getElementById("f-item-cont").value;
     const body = {
       rotulo: document.getElementById("f-item-rotulo").value,
       tag_nfc: document.getElementById("f-item-nfc").value,
       qr_code: document.getElementById("f-item-qr").value,
+      numero_patrimonio: document.getElementById("f-item-pat").value,
+      container_id: contVal ? Number(contVal) : null,
       observacao: document.getElementById("f-item-obs").value,
     };
     if (!item) body.item_tipo_id = Number(document.getElementById("f-item-tipo").value);
@@ -613,7 +691,8 @@ function abrirModalItem(item = null) {
 }
 
 async function removerItem(id, btn) {
-  if (!confirm("Remover este item do inventário?")) return;
+  const ok = await confirmarAcao("Remover Item", "Remover este item do inventário?");
+  if (!ok) return;
   await comBotaoOcupado(btn, async () => {
     const r = await api(`/api/admin/itens/${id}`, { method: "DELETE" });
     toast(r.msg);
@@ -848,6 +927,9 @@ const QRGen = (() => {
 
 async function imprimirEtiquetasQR() {
   const res = await api("/api/admin/itens?limit=500&offset=0");
+  if (res.total > (res.itens || []).length) {
+    toast(`Atenção: exibindo os primeiros ${res.itens.length} de ${res.total} itens.`, true);
+  }
   const comQr = (res.itens || []).filter((i) => i.qr_code && i.estado !== "removido");
   const caixas = tiposCache.filter((t) => t.controla_quantidade && t.ativo && t.codigo);
   const etiquetas = [
@@ -874,22 +956,13 @@ async function imprimirEtiquetasQR() {
   win.document.open();
   win.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
     <title>Etiquetas QR — DEX0199</title>
-    <style>
-      body { font-family: Arial, sans-serif; margin: 12mm; color: #000; }
-      h1 { font-size: 16px; margin-bottom: 10px; }
-      .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8mm; }
-      .tag { border: 1px dashed #666; padding: 6px; text-align: center; page-break-inside: avoid; }
-      .t-nome { font-weight: bold; font-size: 11px; margin-top: 4px; }
-      .t-sub { font-size: 9px; color: #444; }
-      .t-cod { font-family: monospace; font-size: 11px; margin-top: 2px; }
-      @media print { .no-print { display: none; } }
-    </style></head><body>
+    <link rel="stylesheet" href="/static/print-qr.css"></head><body>
     <h1 class="no-print">Folha de Etiquetas QR — DEX0199 (${etiquetas.length} etiquetas — use Ctrl+P para imprimir)</h1>
     <div class="grid">${cards}</div>
     </body></html>`);
   win.document.close();
   win.focus();
-  win.print();
+  setTimeout(() => win.print(), 200);
 }
 
 // ---------------------------------------------------------------------------
@@ -897,35 +970,57 @@ async function imprimirEtiquetasQR() {
 // ---------------------------------------------------------------------------
 
 async function carregarTipos() {
-  const { tipos } = await api("/api/admin/tipos");
+  const signal = cancelarAnterior("tipos");
+  const { tipos } = await api("/api/admin/tipos", { signal });
   tiposCache = tipos;
   tiposMap.clear();
   tipos.forEach((t) => tiposMap.set(String(t.id), t));
 
   document.getElementById("lista-tipos").innerHTML = tipos.length
-    ? `<div class="table-wrap"><table><thead><tr><th>Nome</th><th>Modo</th><th>Casa</th><th>Código Caixa</th><th>Estoque</th><th>Status</th><th></th></tr></thead><tbody>` +
-      tipos.map((t) => `<tr>
-        <td><strong>${esc(t.nome)}</strong></td>
-        <td>${t.controla_quantidade ? "Por quantidade" : "Individual"}</td>
-        <td><span class="badge ${t.permite_casa ? "badge-ok" : "badge-warn"}">${t.permite_casa ? "Sim" : "Só bancada"}</span></td>
-        <td class="mono">${esc(t.codigo || "-")}</td>
-        <td class="mono">${t.controla_quantidade ? `${t.qntd_disponivel} / ${t.qntd_total}` : `${t.n_disponiveis} / ${t.n_itens} itens`}</td>
-        <td><span class="badge ${t.ativo ? "badge-ok" : "badge-muted"}">${t.ativo ? "ativo" : "inativo"}</span></td>
-        <td><button type="button" class="btn btn-sm" data-action="editar-tipo" data-id="${t.id}">Editar</button></td>
-      </tr>`).join("") + `</tbody></table></div>`
+    ? `<div class="table-wrap"><table><thead><tr><th>Nome / Especificação</th><th>Grupo / Natureza</th><th>Casa</th><th>Código Caixa</th><th>Estoque</th><th>Status</th><th>Ações</th></tr></thead><tbody>` +
+      tipos.map((t) => {
+        const valTxt = t.valor_unitario_centavos != null ? `R$ ${(t.valor_unitario_centavos / 100).toFixed(2).replace(".", ",")}` : "";
+        return `<tr>
+          <td><strong>${esc(t.nome)}</strong>${t.especificacao ? `<br><span class="hint break-word">${esc(t.especificacao)}</span>` : ""}
+            ${t.url_referencia ? `<br><a href="${esc(t.url_referencia)}" target="_blank" rel="noopener noreferrer" class="hint-inline">Guia Wikiversidade</a>` : ""}</td>
+          <td>${t.grupo_ge ? `<span class="badge badge-info">${esc(t.grupo_ge)}</span> ` : ""}${esc(ROTULOS_NATUREZA[t.natureza] || t.natureza || "Permanente")}${valTxt ? `<br><span class="hint">${esc(valTxt)}</span>` : ""}</td>
+          <td><span class="badge ${t.permite_casa ? "badge-ok" : "badge-warn"}">${t.permite_casa ? "Sim" : "Só bancada"}</span></td>
+          <td class="mono">${esc(t.codigo || "-")}</td>
+          <td class="mono">${t.controla_quantidade ? `${t.qntd_disponivel} / ${t.qntd_total}` : `${t.n_disponiveis} / ${t.n_itens} itens`}</td>
+          <td><span class="badge ${t.ativo ? "badge-ok" : "badge-muted"}">${t.ativo ? "Ativo" : "Inativo"}</span></td>
+          <td class="actions">
+            <button type="button" class="btn btn-sm" data-action="editar-tipo" data-id="${t.id}">Editar</button>
+            ${t.controla_quantidade ? `<button type="button" class="btn btn-sm" data-action="consumo-tipo" data-id="${t.id}">Consumo</button>` : ""}
+            ${t.natureza === "kit" ? `<button type="button" class="btn btn-sm" data-action="kit-tipo" data-id="${t.id}">Kit</button>` : ""}
+          </td>
+        </tr>`;
+      }).join("") + `</tbody></table></div>`
     : `<p class="empty">Nenhum tipo cadastrado.</p>`;
 }
 
 function abrirModalTipo(t = null) {
   const qtd = t ? !!t.controla_quantidade : false;
   const permiteCasa = t ? !!t.permite_casa : true;
+  const optsGe = `<option value="">Nenhum</option>` +
+    GRUPOS_GE.map((g) => `<option value="${g}" ${t && t.grupo_ge === g ? "selected" : ""}>${g}</option>`).join("");
+  const natAtual = t ? (t.natureza || "permanente") : "permanente";
   abrirModal(t ? "Editar Tipo" : "Novo Tipo de Item", `
     <form id="form-tipo">
-      <div class="field"><label for="f-t-nome">Nome</label><input type="text" id="f-t-nome" value="${esc(t ? t.nome : "")}" required></div>
+      <div class="field"><label for="f-t-nome">Nome curto (exibido na CYD)</label><input type="text" id="f-t-nome" value="${esc(t ? t.nome : "")}" required></div>
+      <div class="field"><label for="f-t-ge">Grupo Tecnológico (Rede Mais Ciência)</label><select id="f-t-ge">${optsGe}</select></div>
+      <div class="field"><label for="f-t-nat">Natureza</label>
+        <select id="f-t-nat">
+          <option value="permanente" ${natAtual === "permanente" ? "selected" : ""}>Permanente (patrimônio)</option>
+          <option value="consumivel" ${natAtual === "consumivel" ? "selected" : ""}>Consumível (custeio)</option>
+          <option value="kit" ${natAtual === "kit" ? "selected" : ""}>Kit composto (com BOM)</option>
+        </select></div>
+      <div class="field"><label for="f-t-esp">Especificação técnica (opcional)</label><input type="text" id="f-t-esp" value="${esc(t ? t.especificacao : "")}"></div>
+      <div class="field"><label for="f-t-url">URL do guia / Wikiversidade (opcional)</label><input type="url" id="f-t-url" value="${esc(t ? t.url_referencia : "")}" placeholder="https://pt.wikiversity.org/wiki/..."></div>
+      <div class="field"><label for="f-t-val">Valor unitário aproximado em centavos (opcional)</label><input type="number" id="f-t-val" min="0" value="${t && t.valor_unitario_centavos != null ? t.valor_unitario_centavos : ""}" placeholder="Ex: 3400 para R$ 34,00"></div>
       <div class="field"><label class="checkbox-inline" for="f-t-casa"><input type="checkbox" id="f-t-casa" ${permiteCasa ? "checked" : ""}> Permite empréstimo para CASA</label></div>
       <div class="field"><label class="checkbox-inline" for="f-t-qtd"><input type="checkbox" id="f-t-qtd" ${qtd ? "checked" : ""}> Controlado por quantidade (caixa de consumíveis/peças)</label></div>
       <div id="campos-qtd" class="${qtd ? "" : "hidden"}">
-        <div class="field"><label for="f-t-cod">Código da caixa (QR ou NFC)</label><input type="text" id="f-t-cod" value="${esc(t ? t.codigo : "")}" placeholder="Ex: DEX-CX-LED"></div>
+        <div class="field"><label for="f-t-cod">Código da caixa (QR ou NFC)</label><input type="text" id="f-t-cod" value="${esc(t ? t.codigo : "")}" placeholder="Ex: GE1-R-220"></div>
         <div class="field"><label for="f-t-tot">Quantidade Total</label><input type="number" id="f-t-tot" min="0" value="${t ? t.qntd_total : 0}"></div>
         <div class="field"><label for="f-t-disp">Quantidade Disponível</label><input type="number" id="f-t-disp" min="0" value="${t ? t.qntd_disponivel : 0}"></div>
       </div>
@@ -945,7 +1040,6 @@ function abrirModalTipo(t = null) {
   });
   inpDisp.addEventListener("input", () => { dispEditadoManualmente = true; });
   inpTot.addEventListener("input", () => {
-    // Sincroniza disponivel ao total ao criar novo tipo (FE-08)
     if (!dispEditadoManualmente) inpDisp.value = inpTot.value;
   });
 
@@ -953,8 +1047,14 @@ function abrirModalTipo(t = null) {
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const btn = form.querySelector('button[type="submit"]');
+    const valRaw = document.getElementById("f-t-val").value.trim();
     const body = {
       nome: document.getElementById("f-t-nome").value,
+      grupo_ge: document.getElementById("f-t-ge").value || null,
+      natureza: document.getElementById("f-t-nat").value,
+      especificacao: document.getElementById("f-t-esp").value,
+      url_referencia: document.getElementById("f-t-url").value,
+      valor_unitario_centavos: valRaw === "" ? null : Number(valRaw),
       permite_casa: document.getElementById("f-t-casa").checked,
       controla_quantidade: chkQtd.checked,
       codigo: document.getElementById("f-t-cod").value,
@@ -976,31 +1076,200 @@ function abrirModalTipo(t = null) {
   });
 }
 
+function abrirModalConsumo(t) {
+  abrirModal(`Registrar Consumo — ${t.nome}`, `
+    <p class="hint">Abate uso pedagógico normal do estoque disponível e total (sem gerar ocorrência de dano/perda). Saldo atual: <strong>${t.qntd_disponivel} / ${t.qntd_total}</strong>.</p>
+    <form id="form-consumo">
+      <div class="field"><label for="f-cons-qtd">Quantidade consumida</label>
+        <input type="number" id="f-cons-qtd" min="1" max="${t.qntd_disponivel}" value="1" required></div>
+      <div class="field"><label for="f-cons-obs">Observação (ex.: turma / oficina)</label>
+        <input type="text" id="f-cons-obs" placeholder="Ex: Oficina de LEDs turma 8A"></div>
+      <button class="btn btn-primary" type="submit">Registrar Consumo</button>
+    </form>
+  `);
+  const form = document.getElementById("form-consumo");
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const btn = form.querySelector('button[type="submit"]');
+    await comBotaoOcupado(btn, async () => {
+      try {
+        const r = await api(`/api/admin/tipos/${t.id}/consumo`, {
+          method: "POST",
+          body: {
+            quantidade: Number(document.getElementById("f-cons-qtd").value),
+            observacao: document.getElementById("f-cons-obs").value.trim(),
+          },
+        });
+        toast(r.msg);
+        fecharModal();
+        await carregarTipos();
+      } catch (e) { tratarErro(e); }
+    });
+  });
+}
+
+async function abrirModalKit(t) {
+  const r = await api(`/api/admin/tipos/${t.id}/kit`);
+  const valEst = `R$ ${((r.valor_estimado_centavos || 0) / 100).toFixed(2).replace(".", ",")}`;
+  const optsComp = tiposCache.filter((x) => x.id !== t.id)
+    .map((x) => `<option value="${x.id}">${esc(x.nome)}</option>`).join("");
+  const listaHtml = r.componentes.length
+    ? `<div class="table-wrap"><table><thead><tr><th>Caixa</th><th>Componente</th><th>Qtd</th><th></th></tr></thead><tbody>` +
+      r.componentes.map((c) => `<tr>
+        <td class="mono">${esc(c.caixa || "-")}</td>
+        <td>${esc(c.nome)}</td>
+        <td class="mono">${c.qtd_padrao}</td>
+        <td><button type="button" class="btn btn-danger btn-sm" data-kit-del="${c.id}">Remover</button></td>
+      </tr>`).join("") + `</tbody></table></div>`
+    : `<p class="empty">Nenhum componente cadastrado neste kit.</p>`;
+
+  abrirModal(`Composição do Kit — ${t.nome}`, `
+    <p class="hint">Valor estimado pela composição: <strong>${esc(valEst)}</strong> (${r.componentes.length} item(ns)).</p>
+    ${listaHtml}
+    <form id="form-kit-add" class="mt-md">
+      <div class="field"><label for="f-kit-comp">Adicionar / atualizar componente</label>
+        <select id="f-kit-comp" required>${optsComp}</select></div>
+      <div class="inline-form">
+        <div class="field"><label for="f-kit-cx">Caixa (ex: 1, 2, 3)</label><input type="text" id="f-kit-cx" placeholder="1"></div>
+        <div class="field"><label for="f-kit-qtd">Qtd padrão</label><input type="number" id="f-kit-qtd" min="1" value="1" required></div>
+      </div>
+      <button class="btn btn-primary" type="submit">Salvar Componente</button>
+    </form>
+  `);
+  document.getElementById("modal-corpo").querySelectorAll("button[data-kit-del]").forEach((b) => {
+    b.addEventListener("click", async () => {
+      try {
+        const resp = await api(`/api/admin/tipos/${t.id}/kit/${b.dataset.kitDel}`, { method: "DELETE" });
+        toast(resp.msg);
+        await abrirModalKit(t);
+      } catch (e) { tratarErro(e); }
+    });
+  });
+  const form = document.getElementById("form-kit-add");
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const btn = form.querySelector('button[type="submit"]');
+    await comBotaoOcupado(btn, async () => {
+      try {
+        const resp = await api(`/api/admin/tipos/${t.id}/kit`, {
+          method: "POST",
+          body: {
+            componente_tipo_id: Number(document.getElementById("f-kit-comp").value),
+            caixa: document.getElementById("f-kit-cx").value.trim() || null,
+            qtd_padrao: Number(document.getElementById("f-kit-qtd").value),
+          },
+        });
+        toast(resp.msg);
+        await abrirModalKit(t);
+      } catch (e) { tratarErro(e); }
+    });
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Aulas
 // ---------------------------------------------------------------------------
 
 async function carregarAulas() {
+  const signal = cancelarAnterior("aulas");
   const p = paginacao.aulas;
-  const r = await api(`/api/admin/aulas?limit=${p.limit}&offset=${p.offset}`);
+  const r = await api(`/api/admin/aulas?limit=${p.limit}&offset=${p.offset}`, { signal });
   p.total = r.total;
+  aulasMap.clear();
+  r.aulas.forEach((a) => aulasMap.set(String(a.id), a));
+
   document.getElementById("lista-aulas").innerHTML = r.aulas.length
-    ? `<div class="table-wrap"><table><thead><tr><th>Aula</th><th>Docente</th><th>Início / Fim</th><th>Status</th><th>Abertos</th><th>Feedback (Opcional)</th><th></th></tr></thead><tbody>` +
-      r.aulas.map((a) => `<tr>
-        <td><strong>${esc(a.nome)}</strong></td><td>${esc(a.docente)}</td>
-        <td class="mono">${esc(a.data_inicio)}<br>${esc(a.data_fim || "-")}</td>
-        <td>${badgeEstado(a.status)}${a.decisao_encerramento ? `<br><span class="hint">${esc(a.decisao_encerramento)}</span>` : ""}</td>
-        <td>${a.qntd_itens_abertos}</td>
-        <td>${a.feedback ? `<strong>${esc(a.feedback)}</strong> (${a.feedback_valor}/5)` : `<span class="hint">${a.status === "encerrada" ? "Não informado" : "-"}</span>`}
-            ${a.comentario ? `<br><span class="hint break-word">${esc(a.comentario)}</span>` : ""}</td>
-        <td>${a.status === "aberta" ? `<button type="button" class="btn btn-danger btn-sm" data-action="cancelar-aula" data-id="${a.id}">Cancelar</button>` : ""}</td>
-      </tr>`).join("") + `</tbody></table></div>`
+    ? `<div class="table-wrap"><table><thead><tr><th>Aula / Extensão</th><th>Docente</th><th>Início / Fim</th><th>Status</th><th>Abertos</th><th>Feedback</th><th>Ações</th></tr></thead><tbody>` +
+      r.aulas.map((a) => {
+        const atTxt = ROTULOS_ATIVIDADE[a.tipo_atividade] || a.tipo_atividade || "Aula regular";
+        const decTxt = a.decisao_encerramento ? (ROTULOS_DECISAO[a.decisao_encerramento] || a.decisao_encerramento) : "";
+        return `<tr>
+          <td><strong>${esc(a.nome)}</strong><br><span class="hint">${esc(atTxt)}${a.grupo_ge ? " · " + esc(a.grupo_ge) : ""}${a.qtd_estudantes != null ? " · " + a.qtd_estudantes + " estudante(s)" : ""}</span></td>
+          <td>${esc(a.docente)}</td>
+          <td class="mono">${esc(a.data_inicio)}<br>${esc(a.data_fim || "-")}</td>
+          <td>${badgeEstado(a.status)}${decTxt ? `<br><span class="hint">${esc(decTxt)}</span>` : ""}</td>
+          <td>${a.qntd_itens_abertos}</td>
+          <td>${a.feedback ? `<strong>${esc(a.feedback)}</strong> (${a.feedback_valor}/5)` : `<span class="hint">${a.status === "encerrada" ? "Não informado" : "-"}</span>`}
+              ${a.comentario ? `<br><span class="hint break-word">${esc(a.comentario)}</span>` : ""}</td>
+          <td class="actions">
+            <button type="button" class="btn btn-sm" data-action="editar-aula" data-id="${a.id}">Extensão</button>
+            ${a.status === "aberta" ? `<button type="button" class="btn btn-danger btn-sm" data-action="cancelar-aula" data-id="${a.id}">Cancelar</button>` : ""}
+          </td>
+        </tr>`;
+      }).join("") + `</tbody></table></div>`
     : `<p class="empty">Nenhuma aula registrada.</p>`;
   renderPaginacao("pag-aulas", "aulas", carregarAulas);
 }
 
+function abrirModalDadosAula(a) {
+  const optsAt = Object.entries(ROTULOS_ATIVIDADE)
+    .map(([k, v]) => `<option value="${k}" ${(a.tipo_atividade || "aula_regular") === k ? "selected" : ""}>${esc(v)}</option>`).join("");
+  const optsGe = `<option value="">Nenhum</option>` +
+    GRUPOS_GE.map((g) => `<option value="${g}" ${a.grupo_ge === g ? "selected" : ""}>${g}</option>`).join("");
+  abrirModal(`Dados de Extensão — ${a.nome}`, `
+    <form id="form-aula-ext">
+      <div class="field"><label for="f-a-tipo">Tipo de atividade</label><select id="f-a-tipo">${optsAt}</select></div>
+      <div class="field"><label for="f-a-est">Quantidade de estudantes participantes (Público Real Atingido)</label>
+        <input type="number" id="f-a-est" min="0" max="10000" value="${a.qtd_estudantes != null ? a.qtd_estudantes : ""}" placeholder="Ex: 30"></div>
+      <div class="field"><label for="f-a-ge">Grupo Tecnológico (GE1–GE9)</label><select id="f-a-ge">${optsGe}</select></div>
+      <button class="btn btn-primary" type="submit">Salvar Dados</button>
+    </form>
+  `);
+  const form = document.getElementById("form-aula-ext");
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const btn = form.querySelector('button[type="submit"]');
+    const estRaw = document.getElementById("f-a-est").value.trim();
+    await comBotaoOcupado(btn, async () => {
+      try {
+        const r = await api(`/api/admin/aulas/${a.id}`, {
+          method: "PUT",
+          body: {
+            tipo_atividade: document.getElementById("f-a-tipo").value,
+            qtd_estudantes: estRaw === "" ? null : Number(estRaw),
+            grupo_ge: document.getElementById("f-a-ge").value || null,
+          },
+        });
+        toast(r.msg);
+        fecharModal();
+        await carregarAulas();
+      } catch (e) { tratarErro(e); }
+    });
+  });
+}
+
+async function abrirModalRelatorioPublico(redeInteira = false) {
+  const qs = redeInteira && adminAtual && adminAtual.superadmin ? "?rede=1" : "";
+  const r = await api(`/api/admin/relatorios/publico${qs}`, { semEscola: Boolean(qs) });
+  const toggleBtn = adminAtual && adminAtual.superadmin
+    ? `<div class="actions" style="margin-bottom:0.75rem;">
+         <button type="button" class="btn btn-sm ${!redeInteira ? "btn-primary" : ""}" id="btn-rel-esc">Esta escola</button>
+         <button type="button" class="btn btn-sm ${redeInteira ? "btn-primary" : ""}" id="btn-rel-rede">Toda a Rede DF</button>
+       </div>`
+    : "";
+  const tbl = r.linhas.length
+    ? `<div class="table-wrap"><table><thead><tr><th>Mês</th><th>Escola</th><th>Atividade</th><th>GE</th><th>Aulas</th><th>Estudantes</th></tr></thead><tbody>` +
+      r.linhas.map((l) => `<tr>
+        <td class="mono">${esc(l.mes)}</td><td>${esc(l.escola)}</td>
+        <td>${esc(ROTULOS_ATIVIDADE[l.tipo_atividade] || l.tipo_atividade)}</td>
+        <td>${esc(l.grupo_ge || "-")}</td><td class="mono">${l.qtd_atividades}</td>
+        <td class="mono"><strong>${l.qtd_estudantes}</strong></td>
+      </tr>`).join("") + `</tbody></table></div>`
+    : `<p class="empty">Nenhuma atividade com público registrado.</p>`;
+  abrirModal("Relatório de Público Atingido (Extensão / SIGAA)", `
+    ${toggleBtn}
+    <p class="hint">Total: <strong>${r.total_atividades}</strong> atividade(s) · <strong>${r.total_estudantes}</strong> estudante(s) atingido(s).</p>
+    ${tbl}
+  `);
+  const bEsc = document.getElementById("btn-rel-esc");
+  const bRede = document.getElementById("btn-rel-rede");
+  if (bEsc) bEsc.addEventListener("click", () => abrirModalRelatorioPublico(false).catch(tratarErro));
+  if (bRede) bRede.addEventListener("click", () => abrirModalRelatorioPublico(true).catch(tratarErro));
+}
+
 async function cancelarAula(id, btn) {
-  if (!confirm("Cancelar esta aula aberta?")) return;
+  const ok = await confirmarAcao("Cancelar Aula", "Cancelar esta aula aberta?");
+  if (!ok) return;
   await comBotaoOcupado(btn, async () => {
     const r = await api(`/api/admin/aulas/${id}/cancelar`, { method: "POST" });
     toast(r.msg);
@@ -1013,10 +1282,15 @@ async function cancelarAula(id, btn) {
 // ---------------------------------------------------------------------------
 
 async function carregarOcorrencias() {
+  const signal = cancelarAnterior("ocorrencias");
   const p = paginacao.ocorrencias;
   const abertas = document.getElementById("filtro-oco-abertas").checked ? "1" : "0";
-  const r = await api(`/api/admin/ocorrencias?abertas=${abertas}&limit=${p.limit}&offset=${p.offset}`);
+  const r = await api(`/api/admin/ocorrencias?abertas=${abertas}&limit=${p.limit}&offset=${p.offset}`, { signal });
   p.total = r.total;
+  if (p.offset > 0 && p.offset >= p.total) {
+    p.offset = Math.max(0, Math.floor((p.total - 1) / p.limit) * p.limit);
+    return carregarOcorrencias();
+  }
   ocorrenciasMap.clear();
   r.ocorrencias.forEach((o) => ocorrenciasMap.set(String(o.id), o));
 
@@ -1077,17 +1351,18 @@ function abrirModalResolverOco(o, acaoInicial) {
 // ---------------------------------------------------------------------------
 
 async function carregarUsuarios() {
-  const { usuarios } = await api("/api/admin/usuarios");
+  const signal = cancelarAnterior("usuarios");
+  const { usuarios } = await api("/api/admin/usuarios", { signal });
   usuariosMap.clear();
   usuarios.forEach((u) => usuariosMap.set(String(u.id), u));
 
   document.getElementById("lista-usuarios").innerHTML = usuarios.length
     ? `<div class="table-wrap"><table><thead><tr><th>Nome</th><th>Perfil</th><th>Tag NFC</th><th>Status</th><th>Ações</th></tr></thead><tbody>` +
       usuarios.map((u) => `<tr>
-        <td><strong>${esc(u.nome)}</strong></td>
-        <td>${esc(u.tipo)}</td>
+        <td><strong>${esc(u.nome)}</strong>${u.rede ? ` <span class="badge badge-info">Rede DF</span>` : ""}</td>
+        <td>${esc(ROTULOS_PERFIL[u.tipo] || u.tipo)}</td>
         <td class="mono">${esc(u.tag_nfc)}</td>
-        <td><span class="badge ${u.ativo ? "badge-ok" : "badge-muted"}">${u.ativo ? "ativo" : "inativo"}</span></td>
+        <td><span class="badge ${u.ativo ? "badge-ok" : "badge-muted"}">${u.ativo ? "Ativo" : "Inativo"}</span></td>
         <td class="actions">
           <button type="button" class="btn btn-sm" data-action="editar-usuario" data-id="${u.id}">Editar</button>
           ${!String(u.tag_nfc || "").startsWith("ANON-")
@@ -1099,6 +1374,7 @@ async function carregarUsuarios() {
 }
 
 function abrirModalUsuario(u = null) {
+  const ehSuper = Boolean(adminAtual && adminAtual.superadmin);
   abrirModal(u ? "Editar Usuário" : "Novo Usuário", `
     <form id="form-usuario">
       <div class="field"><label for="f-u-nome">Nome</label><input type="text" id="f-u-nome" value="${esc(u ? u.nome : "")}" required></div>
@@ -1110,6 +1386,7 @@ function abrirModalUsuario(u = null) {
         </select></div>
       <div class="field"><label for="f-u-tag">UID do Crachá NFC</label>
         <input type="text" id="f-u-tag" value="${esc(u ? u.tag_nfc : "")}" placeholder="Ex: 4D:87:4E:07" required></div>
+      ${ehSuper ? `<div class="field"><label class="checkbox-inline" for="f-u-rede"><input type="checkbox" id="f-u-rede" ${u && u.rede ? "checked" : ""}> Usuário itinerante (aceito em todas as escolas da Rede DF)</label></div>` : ""}
       <div class="field"><label class="checkbox-inline" for="f-u-ativo"><input type="checkbox" id="f-u-ativo" ${!u || u.ativo ? "checked" : ""}> Ativo</label></div>
       <button class="btn btn-primary" type="submit">Salvar</button>
     </form>
@@ -1124,6 +1401,8 @@ function abrirModalUsuario(u = null) {
       tag_nfc: document.getElementById("f-u-tag").value,
       ativo: document.getElementById("f-u-ativo").checked,
     };
+    const chkRede = document.getElementById("f-u-rede");
+    if (chkRede) body.rede = chkRede.checked;
     await comBotaoOcupado(btn, async () => {
       try {
         const r = await api(u ? `/api/admin/usuarios/${u.id}` : "/api/admin/usuarios", {
@@ -1139,7 +1418,11 @@ function abrirModalUsuario(u = null) {
 }
 
 async function anonimizarUsuario(id, btn) {
-  if (!confirm("Anonimizar permanentemente nome e tag NFC deste usuário conforme LGPD Art. 18? Esta ação não pode ser desfeita.")) return;
+  const ok = await confirmarAcao(
+    "Anonimizar Usuário (LGPD)",
+    "Anonimizar permanentemente nome e tag NFC deste usuário conforme LGPD Art. 18? Esta ação não pode ser desfeita."
+  );
+  if (!ok) return;
   await comBotaoOcupado(btn, async () => {
     const r = await api(`/api/admin/usuarios/${id}/anonimizar`, { method: "POST" });
     toast(r.msg);
@@ -1152,7 +1435,8 @@ async function anonimizarUsuario(id, btn) {
 // ---------------------------------------------------------------------------
 
 async function carregarConferencias() {
-  const { conferencias } = await api("/api/admin/conferencias");
+  const signal = cancelarAnterior("conferencias");
+  const { conferencias } = await api("/api/admin/conferencias", { signal });
   document.getElementById("box-faltantes").classList.add("hidden");
   document.getElementById("lista-conferencias").innerHTML = conferencias.length
     ? `<div class="table-wrap"><table><thead><tr><th>#</th><th>Operador</th><th>Início</th><th>Fim</th><th>Status</th><th>Lidos / Esp.</th><th>Faltantes</th><th></th></tr></thead><tbody>` +
@@ -1207,10 +1491,15 @@ async function carregarHistorico() {
 // ---------------------------------------------------------------------------
 
 async function carregarAuditoria() {
+  const signal = cancelarAnterior("auditoria");
   const p = paginacao.auditoria;
   const alertas = document.getElementById("filtro-aud-alertas").checked ? "1" : "0";
-  const r = await api(`/api/admin/auditoria?alertas=${alertas}&limit=${p.limit}&offset=${p.offset}`);
+  const r = await api(`/api/admin/auditoria?alertas=${alertas}&limit=${p.limit}&offset=${p.offset}`, { signal });
   p.total = r.total;
+  if (p.offset > 0 && p.offset >= p.total) {
+    p.offset = Math.max(0, Math.floor((p.total - 1) / p.limit) * p.limit);
+    return carregarAuditoria();
+  }
 
   document.getElementById("lista-auditoria").innerHTML = r.auditoria.length
     ? `<div class="table-wrap"><table><thead><tr><th>Data</th><th>Evento</th><th>Usuário / Admin</th><th>Detalhe</th><th>Alerta / Reconhecimento</th></tr></thead><tbody>` +
@@ -1262,10 +1551,15 @@ function abrirModalReconhecer(audId) {
 // ---------------------------------------------------------------------------
 
 async function carregarQuarentena() {
+  const signal = cancelarAnterior("quarentena");
   const p = paginacao.quarentena;
   const abertas = document.getElementById("filtro-quar-abertas").checked ? "1" : "0";
-  const r = await api(`/api/admin/quarentena?abertas=${abertas}&limit=${p.limit}&offset=${p.offset}`);
+  const r = await api(`/api/admin/quarentena?abertas=${abertas}&limit=${p.limit}&offset=${p.offset}`, { signal });
   p.total = r.total;
+  if (p.offset > 0 && p.offset >= p.total) {
+    p.offset = Math.max(0, Math.floor((p.total - 1) / p.limit) * p.limit);
+    return carregarQuarentena();
+  }
   quarentenaMap.clear();
   r.quarentena.forEach((q) => quarentenaMap.set(String(q.id), q));
 
@@ -1316,18 +1610,24 @@ function abrirModalQuarentena(q) {
 // ---------------------------------------------------------------------------
 
 async function carregarConfig() {
-  const r = await api("/api/admin/config");
+  const signal = cancelarAnterior("config");
+  const r = await api("/api/admin/config", { signal });
+  const somenteLeitura = Boolean(r.somente_leitura);
   document.getElementById("cfg-ttl-sessao").value = r.config.ttl_sessao_minutos || 5;
   document.getElementById("cfg-ttl-aut").value = r.config.ttl_autorizacao_horas || 2;
   document.getElementById("cfg-prazo-casa").value = r.config.prazo_casa_dias || 7;
   document.getElementById("cfg-devolucao-expressa").checked = (r.config.devolucao_expressa ?? "1") === "1";
   document.getElementById("cfg-feedback-obrig").checked = (r.config.feedback_obrigatorio ?? "0") === "1";
   document.getElementById("cfg-bloquear-atraso").checked = (r.config.bloquear_casa_atrasado ?? "1") === "1";
+  document.querySelectorAll("#form-config input, #form-config button").forEach((el) => {
+    el.disabled = somenteLeitura;
+  });
 
   const esquema = r.esquema || "http";
   const ips = (r.ips && r.ips.length ? r.ips : ["<IP-DESTE-PC>"]);
   const urls = ips.map((ip) => `#define SERVER_URL "${esquema}://${ip}:${r.porta}"`).join("\n");
-  document.getElementById("info-conexao").textContent = `${urls}\n#define API_KEY    "${r.api_key}"`;
+  const linhaChave = r.api_key ? `\n#define API_KEY    "${r.api_key}"` : "\n// API_KEY global visível apenas para superadmin da rede";
+  document.getElementById("info-conexao").textContent = `${urls}${linhaChave}`;
 
   if (adminAtual && adminAtual.superadmin) {
     await Promise.all([carregarEscolas(), carregarAdmins()]);
@@ -1344,21 +1644,35 @@ async function carregarEscolas() {
   sel.innerHTML = escolas.map((e) => `<option value="${e.id}">${esc(e.codigo)} — ${esc(e.nome)}</option>`).join("");
   sel.value = String(escolaAtual);
   sel.disabled = escolas.length <= 1;
+  atualizarTituloSeletorEscola();
 
   document.getElementById("lista-escolas").innerHTML = escolas.length
-    ? `<div class="table-wrap"><table><thead><tr><th>Código</th><th>Nome</th><th></th></tr></thead><tbody>` +
-      escolas.map((e) => `<tr><td class="mono">${esc(e.codigo)}</td><td>${esc(e.nome)}</td>
+    ? `<div class="table-wrap"><table><thead><tr><th>Código</th><th>Nome / RA</th><th>Tipo</th><th></th></tr></thead><tbody>` +
+      escolas.map((e) => `<tr><td class="mono">${esc(e.codigo)}</td>
+        <td>${esc(e.nome)}${e.regiao_administrativa ? `<br><span class="hint">${esc(e.regiao_administrativa)}${e.codigo_inep ? " · INEP " + esc(e.codigo_inep) : ""}</span>` : ""}</td>
+        <td>${esc(ROTULOS_TIPO_ESCOLA[e.tipo] || e.tipo || "Escola")}</td>
         <td><button type="button" class="btn btn-sm" data-action="editar-escola" data-id="${e.id}">Editar</button></td></tr>`).join("") + `</tbody></table></div>`
     : `<p class="empty">Nenhuma escola cadastrada.</p>`;
 }
 
 function abrirModalEscola(e = null) {
+  const tipoAtual = e ? (e.tipo || "escola") : "escola";
   abrirModal(e ? "Editar Escola" : "Nova Escola (Rede DF)", `
     <form id="form-escola">
-      <div class="field"><label for="f-esc-cod">Código (ex: CEM-01, CEF-04)</label>
+      <div class="field"><label for="f-esc-cod">Código (ex: CEF12-TAG, UNB-DARCY)</label>
         <input type="text" id="f-esc-cod" value="${esc(e ? e.codigo : "")}" required></div>
       <div class="field"><label for="f-esc-nome">Nome da Escola / Laboratório</label>
         <input type="text" id="f-esc-nome" value="${esc(e ? e.nome : "")}" required></div>
+      <div class="field"><label for="f-esc-tipo">Tipo</label>
+        <select id="f-esc-tipo">
+          <option value="escola" ${tipoAtual === "escola" ? "selected" : ""}>Escola</option>
+          <option value="universidade" ${tipoAtual === "universidade" ? "selected" : ""}>Universidade</option>
+          <option value="laboratorio" ${tipoAtual === "laboratorio" ? "selected" : ""}>Laboratório</option>
+        </select></div>
+      <div class="field"><label for="f-esc-ra">Região Administrativa (opcional)</label>
+        <input type="text" id="f-esc-ra" value="${esc(e ? e.regiao_administrativa : "")}" placeholder="Ex: Taguatinga"></div>
+      <div class="field"><label for="f-esc-inep">Código INEP (opcional)</label>
+        <input type="text" id="f-esc-inep" value="${esc(e ? e.codigo_inep : "")}" placeholder="8 dígitos"></div>
       <button class="btn btn-primary" type="submit">Salvar Escola</button>
     </form>
   `);
@@ -1373,6 +1687,9 @@ function abrirModalEscola(e = null) {
           body: {
             codigo: document.getElementById("f-esc-cod").value,
             nome: document.getElementById("f-esc-nome").value,
+            tipo: document.getElementById("f-esc-tipo").value,
+            regiao_administrativa: document.getElementById("f-esc-ra").value,
+            codigo_inep: document.getElementById("f-esc-inep").value,
           },
           semEscola: true,
         });
@@ -1401,7 +1718,7 @@ async function carregarAdmins() {
 }
 
 function abrirModalAdmin(a = null) {
-  const optsEsc = `<option value="">Superadmin (Todas as 18 escolas DF)</option>` +
+  const optsEsc = `<option value="">Superadmin (Todas as escolas da rede — ${escolasCache.length})</option>` +
     escolasCache.map((e) => `<option value="${e.id}" ${a && a.escola_id === e.id ? "selected" : ""}>${esc(e.codigo)} — ${esc(e.nome)}</option>`).join("");
   abrirModal(a ? "Editar Conta Admin" : "Nova Conta Administrativa", `
     <form id="form-admin-conta">
@@ -1482,15 +1799,53 @@ async function simularLeitura(ev) {
   });
 }
 
+async function baixarArquivoAutenticado(url, nomePadrao) {
+  let res;
+  try {
+    res = await fetch(url, { credentials: "same-origin", headers: { "X-Requested-With": "DEX0199" } });
+  } catch (_) {
+    toast("Sem conexão com o servidor", true);
+    return;
+  }
+  if (res.status === 401) {
+    mostrarTelaLogin("Sessão expirada. Faça login novamente.");
+    return;
+  }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ msg: "Erro HTTP " + res.status }));
+    toast(err.msg || ("Erro HTTP " + res.status), true);
+    return;
+  }
+  const cd = res.headers.get("Content-Disposition") || "";
+  const m = cd.match(/filename="([^"]+)"/);
+  const blob = await res.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = m ? m[1] : nomePadrao;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+
 function exportarCsv(entidade) {
-  window.location.href = urlComEscola(`/api/admin/exportar/${entidade}.csv`);
+  baixarArquivoAutenticado(urlComEscola(`/api/admin/exportar/${entidade}.csv`), `dex0199-${entidade}.csv`);
 }
 
 // ---------------------------------------------------------------------------
-// Modal acessivel (Escape + mousedown/click apenas no overlay)
+// Modal acessivel (Escape + focus trap + restauracao de foco + confirmacao)
 // ---------------------------------------------------------------------------
 
+function _focaveisModal() {
+  const box = document.getElementById("modal-box");
+  return Array.from(box.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+    .filter((el) => el.offsetParent !== null);
+}
+
 function abrirModal(titulo, html) {
+  if (document.getElementById("modal-overlay").classList.contains("hidden")) {
+    modalUltimoFoco = document.activeElement;
+  }
   document.getElementById("modal-titulo").textContent = titulo;
   document.getElementById("modal-corpo").innerHTML = html;
   const ov = document.getElementById("modal-overlay");
@@ -1500,7 +1855,34 @@ function abrirModal(titulo, html) {
 }
 
 function fecharModal() {
-  document.getElementById("modal-overlay").classList.add("hidden");
+  const ov = document.getElementById("modal-overlay");
+  if (ov) ov.classList.add("hidden");
+  if (modalUltimoFoco && typeof modalUltimoFoco.focus === "function") {
+    try { modalUltimoFoco.focus(); } catch (_) {}
+  }
+  modalUltimoFoco = null;
+}
+
+function confirmarAcao(titulo, mensagem) {
+  return new Promise((resolve) => {
+    let decidido = false;
+    const concluir = (ok) => {
+      if (decidido) return;
+      decidido = true;
+      fecharModal();
+      resolve(ok);
+    };
+    abrirModal(titulo, `
+      <p class="hint">${esc(mensagem)}</p>
+      <div class="actions" style="justify-content:flex-end;margin-top:1rem;">
+        <button type="button" class="btn" id="btn-conf-nao">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="btn-conf-sim">Confirmar</button>
+      </div>
+    `);
+    document.getElementById("btn-conf-nao").addEventListener("click", () => concluir(false));
+    document.getElementById("btn-conf-sim").addEventListener("click", () => concluir(true));
+    document.getElementById("btn-modal-fechar").addEventListener("click", () => concluir(false), { once: true });
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1510,18 +1892,38 @@ function fecharModal() {
 function registrarEventos() {
   document.getElementById("form-login").addEventListener("submit", fazerLogin);
   document.getElementById("btn-sair").addEventListener("click", fazerLogout);
+  document.getElementById("btn-backup").addEventListener("click", () => baixarArquivoAutenticado("/backup.db", "dex0199-backup.db"));
   document.getElementById("btn-alterar-senha").addEventListener("click", abrirModalTrocarSenha);
   document.getElementById("btn-banner-trocar-senha").addEventListener("click", abrirModalTrocarSenha);
 
   document.getElementById("seletor-escola").addEventListener("change", (ev) => {
     escolaAtual = Number(ev.target.value) || 1;
+    atualizarTituloSeletorEscola();
+    tiposCache = [];
+    const selTipo = document.getElementById("filtro-item-tipo");
+    if (selTipo) selTipo.value = "";
     Object.values(paginacao).forEach((p) => { p.offset = 0; });
     ultimaAssinaturaLeituras = "";
     carregarAba(abaAtual);
+    if (abaAtual !== "resumo") carregarResumo().catch(() => {});
   });
 
-  document.querySelectorAll("#nav-tabs .nav-btn").forEach((btn) => {
+  const navBtns = Array.from(document.querySelectorAll("#nav-tabs .nav-btn"));
+  navBtns.forEach((btn, idx) => {
     btn.addEventListener("click", () => selecionarAba(btn.dataset.tab));
+    btn.addEventListener("keydown", (ev) => {
+      if (ev.key === "ArrowDown" || ev.key === "ArrowRight") {
+        ev.preventDefault();
+        const prox = navBtns[(idx + 1) % navBtns.length];
+        prox.focus();
+        selecionarAba(prox.dataset.tab);
+      } else if (ev.key === "ArrowUp" || ev.key === "ArrowLeft") {
+        ev.preventDefault();
+        const ant = navBtns[(idx - 1 + navBtns.length) % navBtns.length];
+        ant.focus();
+        selecionarAba(ant.dataset.tab);
+      }
+    });
   });
 
   // Botoes de acao das barras de titulo
@@ -1531,6 +1933,7 @@ function registrarEventos() {
   document.getElementById("btn-export-itens").addEventListener("click", () => exportarCsv("itens"));
   document.getElementById("btn-imprimir-qr").addEventListener("click", () => imprimirEtiquetasQR().catch(tratarErro));
   document.getElementById("btn-novo-tipo").addEventListener("click", () => abrirModalTipo());
+  document.getElementById("btn-rel-publico").addEventListener("click", () => abrirModalRelatorioPublico(false).catch(tratarErro));
   document.getElementById("btn-atualizar-aulas").addEventListener("click", () => carregarAulas().catch(tratarErro));
   document.getElementById("btn-export-aulas").addEventListener("click", () => exportarCsv("aulas"));
   document.getElementById("btn-export-oco").addEventListener("click", () => exportarCsv("ocorrencias"));
@@ -1567,7 +1970,22 @@ function registrarEventos() {
     modalOverlayMouseDown = false;
   });
   document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape" && !overlay.classList.contains("hidden")) fecharModal();
+    if (overlay.classList.contains("hidden")) return;
+    if (ev.key === "Escape") {
+      fecharModal();
+    } else if (ev.key === "Tab") {
+      const foc = _focaveisModal();
+      if (!foc.length) return;
+      const primeiro = foc[0];
+      const ultimo = foc[foc.length - 1];
+      if (ev.shiftKey && document.activeElement === primeiro) {
+        ev.preventDefault();
+        ultimo.focus();
+      } else if (!ev.shiftKey && document.activeElement === ultimo) {
+        ev.preventDefault();
+        primeiro.focus();
+      }
+    }
   });
 
   // Delegacao global para botoes de tabela (data-action / data-id)
@@ -1589,6 +2007,15 @@ function registrarEventos() {
     } else if (acao === "editar-tipo") {
       const t = tiposMap.get(id);
       if (t) abrirModalTipo(t);
+    } else if (acao === "consumo-tipo") {
+      const t = tiposMap.get(id);
+      if (t) abrirModalConsumo(t);
+    } else if (acao === "kit-tipo") {
+      const t = tiposMap.get(id);
+      if (t) abrirModalKit(t).catch(tratarErro);
+    } else if (acao === "editar-aula") {
+      const a = aulasMap.get(id);
+      if (a) abrirModalDadosAula(a);
     } else if (acao === "cancelar-aula") {
       cancelarAula(id, btn).catch(tratarErro);
     } else if (acao === "modal-resolver-oco") {
