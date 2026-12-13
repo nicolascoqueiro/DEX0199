@@ -4,5 +4,9 @@
   "api_key": "dex0199-chave-local",
   "admin_usuario": "admin",
   "admin_senha": "admin",
-  "db": ""
+  "db": "",
+  "tls_cert": "",
+  "tls_key": "",
+  "backup_dir": "",
+  "backup_manter": 7
 }

@@ -18,6 +18,22 @@
 #include <string.h>
 #include "quirc_internal.h"
 
+#if defined(ESP_PLATFORM) || defined(ESP32)
+#include "esp_heap_caps.h"
+static void *quirc_calloc_mem(size_t nmemb, size_t size)
+{
+	void *p = heap_caps_calloc(nmemb, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	if (!p)
+		p = calloc(nmemb, size);
+	return p;
+}
+#else
+static void *quirc_calloc_mem(size_t nmemb, size_t size)
+{
+	return calloc(nmemb, size);
+}
+#endif
+
 const char *quirc_version(void)
 {
 	return "1.0";
@@ -25,12 +41,11 @@ const char *quirc_version(void)
 
 struct quirc *quirc_new(void)
 {
-	struct quirc *q = malloc(sizeof(*q));
+	struct quirc *q = (struct quirc *)quirc_calloc_mem(1, sizeof(*q));
 
 	if (!q)
 		return NULL;
 
-	memset(q, 0, sizeof(*q));
 	return q;
 }
 
@@ -59,14 +74,14 @@ int quirc_resize(struct quirc *q, int w, int h)
 	 * both the API and ABI. Thus, at the moment, let's just do a sanity
 	 * check.
 	 */
-	if (w < 0 || h < 0)
+	if (w <= 0 || h <= 0)
 		goto fail;
 
 	/*
 	 * alloc a new buffer for q->image. We avoid realloc(3) because we want
 	 * on failure to be leave `q` in a consistant, unmodified state.
 	 */
-	image = calloc(w, h);
+	image = (uint8_t *)quirc_calloc_mem((size_t)w, (size_t)h);
 	if (!image)
 		goto fail;
 
@@ -91,7 +106,7 @@ int quirc_resize(struct quirc *q, int w, int h)
 
 	/* alloc a new buffer for q->pixels if needed */
 	if (!QUIRC_PIXEL_ALIAS_IMAGE) {
-		pixels = calloc(newdim, sizeof(quirc_pixel_t));
+		pixels = (quirc_pixel_t *)quirc_calloc_mem(newdim, sizeof(quirc_pixel_t));
 		if (!pixels)
 			goto fail;
 	}
@@ -119,7 +134,7 @@ int quirc_resize(struct quirc *q, int w, int h)
 	if (vars_byte_size / sizeof(*vars) != num_vars) {
 		goto fail; /* size_t overflow */
 	}
-	vars = malloc(vars_byte_size);
+	vars = (struct quirc_flood_fill_vars *)quirc_calloc_mem(num_vars, sizeof(*vars));
 	if (!vars)
 		goto fail;
 

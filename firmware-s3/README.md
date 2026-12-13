@@ -1,37 +1,37 @@
-# Firmware Estação Óptica (`ESP32-S3` com Câmera)
+# Firmware Estação Óptica (`ESP32-S3-CAM` — v3.0 Link Serial 1-Fio)
 
-Firmware responsável pela leitura contínua de **QR Codes** na estação óptica `ESP32-S3` e envio automático dos códigos lidos para o servidor local do **DEX0199**, que os repassa instantaneamente ao Terminal Kiosk (`CYD`).
+Firmware universal (um único binário para todas as 18 escolas do DF) responsável pela leitura contínua de **QR Codes** na estação óptica `ESP32-S3-CAM` (OV2640 + `quirc` em FPU `float32`) e envio direto à CYD por **1 único fio UART** com checksum XOR-8 (`dex_link.h`).
 
-## Características
-- **Decodificador `quirc` embutido** em `src/quirc/`: não precisa instalar nenhuma biblioteca externa de QR Code (evita incompatibilidades com versões novas do core ESP32).
-- **Captura em escala de cinza QVGA (320×240)** em tarefa FreeRTOS dedicada no Core 1.
-- **Debouncing inteligente (`QR_COOLDOWN_MS`):** evita leituras duplicadas enquanto a etiqueta permanece na frente da lente.
-- **Página web de diagnóstico e foco:** acesse `http://<IP_DA_S3>/` no navegador para ver a captura da câmera em tempo real e o último QR lido — ideal para calibrar a distância e o foco da lente durante a montagem física.
+## Arquitetura v3.0 (Wi-Fi 100% Desligado em Operação)
+- **Zero configuração por escola:** sem SSID, sem senha Wi-Fi, sem URL do servidor e sem API Key na S3.
+- **Wi-Fi desligado no boot (`WiFi.mode(WIFI_OFF)`):** elimina stream aberto na rede escolar, split-brain de canal, crosstalk entre totens e reduz significativamente aquecimento/consumo.
+- **Resolução adaptativa:** captura `GRAYSCALE` em **VGA (640×480)** quando `OPI PSRAM` está habilitada (lê etiquetas de 20–30 mm com ≥3,3 px/módulo) com fallback automático para **QVGA (320×240)** sem PSRAM.
+- **Idle throttle por detector de movimento (SAD 16×12):** opera a ~4 FPS (250 ms) parado e acelera instantaneamente para ~15 FPS (30 ms) ao aproximar mão/etiqueta.
+- **Auto-recovery da câmera + Watchdog (`esp_task_wdt`):** reinicializa a OV2640 automaticamente após 15 falhas consecutivas de captura.
 
-## Bibliotecas Necessárias (Arduino IDE)
+## Ligação Física com a CYD (2 fios: Sinal + GND)
+| ESP32-S3 (`ESP32S3_EYE` / `N16R8`) | XIAO ESP32S3 | CYD (`P3` / `GND`) | Função |
+| :--- | :--- | :--- | :--- |
+| `GPIO 1` (`S3_UART_TX_PIN`) | `GPIO 43` (`D6`) | `P3 GPIO 35` (`RX`) | Link Serial `115200 8N1` (`$QR` / `$HB`) |
+| `GND` | `GND` | `GND` | Referência comum obrigatória |
+| `GPIO 2` (`S3_LED_ILLUM_PIN`) | `GPIO 2` (`D1`) | — | LED branco difusor do berço (via resistor/transistor) |
+| `GPIO 0` (`BOOT`) | `GPIO 0` (`BOOT`) | — | Segurar 3 s ativa Modo Calibração SoftAP |
+| `GPIO 48` (WS2812 RGB) | `GPIO 21` (LED) | — | LED de status (verde = QR lido, azul piscando = calibração) |
 
-Instale apenas:
-- `ArduinoJson` (v7 — Benoit Blanchon)
+## Protocolo Serial (`dex_link.h`)
+- **Leitura QR:** `$QR,<seq>,<codigo>*<HH>\n` (payload sanitizado ASCII imprimível, 1..64 bytes, checksum XOR-8 em hex maiúsculo).
+- **Heartbeat (a cada 5 s):** `$HB,<cam_ok>,<frames>,<temp_c>*<HH>\n`.
 
-(`esp_camera.h`, `WiFi.h`, `HTTPClient.h` e `WebServer.h` já fazem parte do pacote oficial **esp32 by Espressif Systems**.)
+## Modo Calibração de Foco (Manutenção)
+1. **Segure o botão `BOOT` (`GPIO 0`) por 3 segundos** (o LED de status passa a piscar rápido em azul).
+2. Conecte o celular no SoftAP local **`DEX-CAM-CAL`** (senha **`dexcal0199`**) e acesse **`http://192.168.4.1/`**.
+3. Ajuste o foco da lente vendo o preview `/capture` em tempo real e a leitura de teste do QR.
+4. Toque em **Concluir e Desligar Wi-Fi** (ou pressione `BOOT` novamente, ou aguarde o timeout automático de **5 minutos**): a S3 volta imediatamente para `WiFi.mode(WIFI_OFF)`.
 
-## Configuração Antes do Upload
-
-Edite [config.h](config.h):
-1. Configure `WIFI_SSID`, `WIFI_PASS`, `SERVER_HOST` (IP do PC rodando o servidor Python) e `API_KEY`.
-2. Deixe descomentado apenas o modelo correspondente à sua placa `ESP32-S3`:
-   - `CAMERA_MODEL_ESP32S3_EYE` (padrão — compatível com Freenove ESP32-S3-WROOM CAM, ESP32-S3-EYE e módulos N16R8-CAM);
-   - `CAMERA_MODEL_XIAO_ESP32S3` (Seeed Studio XIAO ESP32S3 Sense);
-   - `CAMERA_MODEL_ESP32S3_CAM_LCD`.
-
-As pinagens completas estão em [camera_pins.h](camera_pins.h).
-
-## Configurações Recomendadas na Arduino IDE
+## Bibliotecas e Configurações na Arduino IDE
+- **Biblioteca externa necessária:** apenas `ArduinoJson` (v7 — Benoit Blanchon).
 - **Board:** `ESP32S3 Dev Module`
-- **PSRAM:** `OPI PSRAM` (se sua placa possuir PSRAM de 8MB, como N16R8; caso não possua, `Disabled` também funciona)
-- **USB CDC On Boot:** `Enabled` (para ver os logs no Monitor Serial pela porta USB nativa)
-- **Partition Scheme:** `Huge APP (3MB No OTA/1MB SPIFFS)` (recomendado; também cabe em `Default 4MB`)
-
-## Integração com a CYD (ESP-NOW Offline) e com o Servidor
-- A cada QR Code decodificado, a S3 envia **imediatamente via ESP-NOW** (`dex_espnow.h`) direto para a CYD — funciona mesmo sem Wi-Fi e sem roteador (canal 1 quando offline; canal do roteador quando conectada ao mesmo Wi-Fi da CYD).
-- Quando houver Wi-Fi, também envia `POST <SERVER_URL>/api/camera/leitura` (para log no painel web) e `POST /api/dispositivos/heartbeat` a cada 20 segundos.
+- **PSRAM:** **`OPI PSRAM`** (habilita captura **VGA 640×480** e alocação `quirc` em PSRAM)
+- **USB CDC On Boot:** `Enabled`
+- **Partition Scheme:** `Default 4MB` ou `Huge APP`
+- Se usar outro modelo de placa, selecione em [config.h](config.h) (`CAMERA_MODEL_ESP32S3_EYE`, `CAMERA_MODEL_XIAO_ESP32S3` ou `CAMERA_MODEL_ESP32S3_CAM_LCD`).

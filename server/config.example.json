@@ -1,0 +1,12 @@
+{
+  "host": "0.0.0.0",
+  "porta": 8000,
+  "api_key": "TROQUE-ESTA-CHAVE-API-AQUI",
+  "admin_usuario": "admin",
+  "admin_senha": "TROQUE-ESTA-SENHA-INICIAL",
+  "db": "",
+  "tls_cert": "",
+  "tls_key": "",
+  "backup_dir": "",
+  "backup_manter": 7
+}

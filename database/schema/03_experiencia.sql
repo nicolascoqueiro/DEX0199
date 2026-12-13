@@ -1,13 +1,13 @@
 -- =====================================================================
 -- 03 - Experiencias (aulas / atividades pedagogicas)
 -- Um docente abre a aula no terminal; emprestimos de BANCADA ficam
--- vinculados a ela. Para encerrar: decisao sobre pendencias + feedback.
+-- vinculados a ela. Para encerrar: decisao sobre pendencias (feedback opcional).
 -- =====================================================================
 
 CREATE TABLE experiencia (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     uuid TEXT UNIQUE NOT NULL,
-    nome TEXT NOT NULL,                   -- "Prof. Joao - 2026-11-28 14h"
+    nome TEXT NOT NULL CHECK (trim(nome) <> ''), -- "Prof. Joao - 2026-11-28 14h"
     docente_gerador_id INTEGER NOT NULL REFERENCES usuario(id),
     escola_id INTEGER NOT NULL DEFAULT 1 REFERENCES escola(id),
     data_inicio TEXT NOT NULL,

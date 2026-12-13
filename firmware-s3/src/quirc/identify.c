@@ -25,6 +25,16 @@
 #endif // QUIRC_USE_TGMATH
 #include "quirc_internal.h"
 
+#ifdef QUIRC_FLOAT_TYPE
+#define QUIRC_FABS(x) fabsf((float)(x))
+#define QUIRC_SQRT(x) sqrtf((float)(x))
+#define QUIRC_RINT(x) rintf((float)(x))
+#else
+#define QUIRC_FABS(x) fabs(x)
+#define QUIRC_SQRT(x) sqrt(x)
+#define QUIRC_RINT(x) rint(x)
+#endif
+
 /************************************************************************
  * Linear algebra routines
  */
@@ -79,8 +89,15 @@ static void perspective_setup(quirc_float_t *c,
 	quirc_float_t x3 = rect[3].x;
 	quirc_float_t y3 = rect[3].y;
 
-	quirc_float_t wden = (quirc_float_t)1 / (w * (x2*y3 - x3*y2 + (x3-x2)*y1 + x1*(y2-y3)));
-	quirc_float_t hden = (quirc_float_t)1 / (h * (x2*y3 + x1*(y2-y3) - x3*y2 + (x3-x2)*y1));
+	quirc_float_t det = x2*y3 - x3*y2 + (x3-x2)*y1 + x1*(y2-y3);
+	quirc_float_t wraw = w * det;
+	quirc_float_t hraw = h * det;
+	if (QUIRC_FABS(wraw) < (quirc_float_t)1e-6f || QUIRC_FABS(hraw) < (quirc_float_t)1e-6f) {
+		memset(c, 0, sizeof(quirc_float_t) * QUIRC_PERSPECTIVE_PARAMS);
+		return;
+	}
+	quirc_float_t wden = (quirc_float_t)1.0f / wraw;
+	quirc_float_t hden = (quirc_float_t)1.0f / hraw;
 
 	c[0] = (x1*(x2*y3-x3*y2) + x0*(-x2*y3+x3*y2+(x2-x3)*y1) +
 		x1*(x3-x2)*y0) * wden;
@@ -100,12 +117,26 @@ static void perspective_setup(quirc_float_t *c,
 static void perspective_map(const quirc_float_t *c,
 			    quirc_float_t u, quirc_float_t v, struct quirc_point *ret)
 {
-	quirc_float_t den = (quirc_float_t)1 / (c[6]*u + c[7]*v + (quirc_float_t)1.0);
+	quirc_float_t den_raw = c[6]*u + c[7]*v + (quirc_float_t)1.0f;
+	if (QUIRC_FABS(den_raw) < (quirc_float_t)1e-6f) {
+		ret->x = -1;
+		ret->y = -1;
+		return;
+	}
+	quirc_float_t den = (quirc_float_t)1.0f / den_raw;
 	quirc_float_t x = (c[0]*u + c[1]*v + c[2]) * den;
 	quirc_float_t y = (c[3]*u + c[4]*v + c[5]) * den;
 
-	ret->x = (int) rint(x);
-	ret->y = (int) rint(y);
+	if (!isfinite(x) || !isfinite(y) ||
+	    x < (quirc_float_t)-32768.0f || x > (quirc_float_t)32767.0f ||
+	    y < (quirc_float_t)-32768.0f || y > (quirc_float_t)32767.0f) {
+		ret->x = -1;
+		ret->y = -1;
+		return;
+	}
+
+	ret->x = (int) QUIRC_RINT(x);
+	ret->y = (int) QUIRC_RINT(y);
 }
 
 static void perspective_unmap(const quirc_float_t *c,
@@ -114,8 +145,14 @@ static void perspective_unmap(const quirc_float_t *c,
 {
 	quirc_float_t x = in->x;
 	quirc_float_t y = in->y;
-	quirc_float_t den = (quirc_float_t)1 / (-c[0]*c[7]*y + c[1]*c[6]*y + (c[3]*c[7]-c[4]*c[6])*x +
-	 c[0]*c[4] - c[1]*c[3]);
+	quirc_float_t den_raw = -c[0]*c[7]*y + c[1]*c[6]*y + (c[3]*c[7]-c[4]*c[6])*x +
+	 c[0]*c[4] - c[1]*c[3];
+	if (QUIRC_FABS(den_raw) < (quirc_float_t)1e-6f) {
+		*u = (quirc_float_t)0.0f;
+		*v = (quirc_float_t)0.0f;
+		return;
+	}
+	quirc_float_t den = (quirc_float_t)1.0f / den_raw;
 
 	*u = -(c[1]*(y-c[5]) - c[2]*c[7]*y + (c[5]*c[7]-c[4])*x + c[2]*c[4]) *
 		den;
@@ -489,8 +526,8 @@ static void record_capstone(struct quirc *q, int ring, int stone)
 	find_region_corners(q, ring, &stone_reg->seed, capstone->corners);
 
 	/* Set up the perspective transform and find the center */
-	perspective_setup(capstone->c, capstone->corners, 7.0, 7.0);
-	perspective_map(capstone->c, 3.5, 3.5, &capstone->center);
+	perspective_setup(capstone->c, capstone->corners, (quirc_float_t)7.0f, (quirc_float_t)7.0f);
+	perspective_map(capstone->c, (quirc_float_t)3.5f, (quirc_float_t)3.5f, &capstone->center);
 }
 
 static void test_capstone(struct quirc *q, unsigned int x, unsigned int y,
@@ -663,7 +700,7 @@ static quirc_float_t length(struct quirc_point a, struct quirc_point b)
 {
 	quirc_float_t x = abs(a.x - b.x) + 1;
 	quirc_float_t y = abs(a.y - b.y) + 1;
-	return sqrt(x * x +  y * y);
+	return QUIRC_SQRT(x * x + y * y);
 }
 /* Estimate grid size by determing distance between capstones
  */
@@ -676,18 +713,28 @@ static void measure_grid_size(struct quirc *q, int index)
 	struct quirc_capstone *c = &(q->capstones[qr->caps[2]]);
 
 	quirc_float_t ab = length(b->corners[0], a->corners[3]);
-	quirc_float_t capstone_ab_size = (length(b->corners[0], b->corners[3]) + length(a->corners[0], a->corners[3]))/2.0;
-	quirc_float_t ver_grid = (quirc_float_t)7.0 * ab / capstone_ab_size;
-
+	quirc_float_t capstone_ab_size = (length(b->corners[0], b->corners[3]) + length(a->corners[0], a->corners[3])) * (quirc_float_t)0.5f;
 	quirc_float_t bc = length(b->corners[0], c->corners[1]);
-	quirc_float_t capstone_bc_size = (length(b->corners[0], b->corners[1]) + length(c->corners[0], c->corners[1]))/2.0;
-	quirc_float_t hor_grid = (quirc_float_t)7.0 * bc / capstone_bc_size;
+	quirc_float_t capstone_bc_size = (length(b->corners[0], b->corners[1]) + length(c->corners[0], c->corners[1])) * (quirc_float_t)0.5f;
 
-	quirc_float_t grid_size_estimate = (ver_grid + hor_grid) * (quirc_float_t)(0.5);
+	if (QUIRC_FABS(capstone_ab_size) < (quirc_float_t)1e-6f || QUIRC_FABS(capstone_bc_size) < (quirc_float_t)1e-6f) {
+		qr->grid_size = 21;
+		return;
+	}
 
-	int ver = (int)((grid_size_estimate - (quirc_float_t)(17.0 - 2.0)) * (quirc_float_t)(1./4));
+	quirc_float_t ver_grid = (quirc_float_t)7.0f * ab / capstone_ab_size;
+	quirc_float_t hor_grid = (quirc_float_t)7.0f * bc / capstone_bc_size;
 
-	qr->grid_size =  4*ver + 17;
+	quirc_float_t grid_size_estimate = (ver_grid + hor_grid) * (quirc_float_t)0.5f;
+
+	int ver = (int)((grid_size_estimate - (quirc_float_t)15.0f) * (quirc_float_t)0.25f);
+	int gs = 4 * ver + 17;
+	if (gs < 21)
+		gs = 21;
+	else if (gs > 177)
+		gs = 177;
+
+	qr->grid_size = gs;
 }
 
 /* Read a cell from a grid using the currently set perspective
@@ -773,7 +820,7 @@ static int fitness_all(const struct quirc *q, int index)
 {
 	const struct quirc_grid *qr = &q->grids[index];
 	int version = (qr->grid_size - 17) / 4;
-	const struct quirc_version_info *info = &quirc_version_db[version];
+	const struct quirc_version_info *info;
 	int score = 0;
 	int i, j;
 	int ap_count;
@@ -791,8 +838,10 @@ static int fitness_all(const struct quirc *q, int index)
 	score += fitness_capstone(q, index, qr->grid_size - 7, 0);
 	score += fitness_capstone(q, index, 0, qr->grid_size - 7);
 
-	if (version < 0 || version > QUIRC_MAX_VERSION)
+	if (version < 1 || version > QUIRC_MAX_VERSION)
 		return score;
+
+	info = &quirc_version_db[version];
 
 	/* Check alignment patterns */
 	ap_count = 0;
@@ -846,7 +895,7 @@ static void jiggle_perspective(struct quirc *q, int index)
 		}
 
 		for (i = 0; i < 8; i++)
-			adjustments[i] *= 0.5;
+			adjustments[i] *= (quirc_float_t)0.5f;
 	}
 }
 
@@ -900,7 +949,7 @@ static void rotate_capstone(struct quirc_capstone *cap,
 		memcpy(&copy[j], &cap->corners[(j + best) % 4],
 		       sizeof(copy[j]));
 	memcpy(cap->corners, copy, sizeof(cap->corners));
-	perspective_setup(cap->c, cap->corners, 7.0, 7.0);
+	perspective_setup(cap->c, cap->corners, (quirc_float_t)7.0f, (quirc_float_t)7.0f);
 }
 
 static void record_qr_grid(struct quirc *q, int a, int b, int c)
@@ -1026,8 +1075,10 @@ static void test_neighbours(struct quirc *q, int i,
 		const struct neighbour *hn = &hlist->n[j];
 		for (int k = 0; k < vlist->count; k++) {
 			const struct neighbour *vn = &vlist->n[k];
-			quirc_float_t squareness = fabs((quirc_float_t)1.0 - hn->distance / vn->distance);
-			if (squareness < (quirc_float_t)0.2)
+			if (QUIRC_FABS(vn->distance) < (quirc_float_t)1e-6f)
+				continue;
+			quirc_float_t squareness = QUIRC_FABS((quirc_float_t)1.0f - hn->distance / vn->distance);
+			if (squareness < (quirc_float_t)0.2f)
 				record_qr_grid(q, hn->index, i, vn->index);
 		}
 	}
@@ -1055,17 +1106,17 @@ static void test_grouping(struct quirc *q, unsigned int i)
 
 		perspective_unmap(c1->c, &c2->center, &u, &v);
 
-		u = fabs(u - (quirc_float_t)3.5);
-		v = fabs(v - (quirc_float_t)3.5);
+		u = QUIRC_FABS(u - (quirc_float_t)3.5f);
+		v = QUIRC_FABS(v - (quirc_float_t)3.5f);
 
-		if (u < (quirc_float_t)0.2 * v) {
+		if (u < (quirc_float_t)0.2f * v) {
 			struct neighbour *n = &hlist.n[hlist.count++];
 
 			n->index = j;
 			n->distance = v;
 		}
 
-		if (v < (quirc_float_t)0.2 * u) {
+		if (v < (quirc_float_t)0.2f * u) {
 			struct neighbour *n = &vlist.n[vlist.count++];
 
 			n->index = j;
@@ -1125,27 +1176,29 @@ void quirc_end(struct quirc *q)
 void quirc_extract(const struct quirc *q, int index,
 		   struct quirc_code *code)
 {
-	const struct quirc_grid *qr = &q->grids[index];
+	const struct quirc_grid *qr;
 	int y;
 	int i = 0;
 
 	memset(code, 0, sizeof(*code));
 
-	if (index < 0 || index > q->num_grids)
+	if (index < 0 || index >= q->num_grids)
 		return;
 
-	perspective_map(qr->c, 0.0, 0.0, &code->corners[0]);
-	perspective_map(qr->c, qr->grid_size, 0.0, &code->corners[1]);
-	perspective_map(qr->c, qr->grid_size, qr->grid_size,
+	qr = &q->grids[index];
+
+	perspective_map(qr->c, (quirc_float_t)0.0f, (quirc_float_t)0.0f, &code->corners[0]);
+	perspective_map(qr->c, (quirc_float_t)qr->grid_size, (quirc_float_t)0.0f, &code->corners[1]);
+	perspective_map(qr->c, (quirc_float_t)qr->grid_size, (quirc_float_t)qr->grid_size,
 			&code->corners[2]);
-	perspective_map(qr->c, 0.0, qr->grid_size, &code->corners[3]);
+	perspective_map(qr->c, (quirc_float_t)0.0f, (quirc_float_t)qr->grid_size, &code->corners[3]);
 
 	code->size = qr->grid_size;
 
 	/* Skip out early so as not to overrun the buffer. quirc_decode
 	 * will return an error on interpreting the code.
 	 */
-	if (code->size > QUIRC_MAX_GRID_SIZE)
+	if (code->size < 21 || code->size > QUIRC_MAX_GRID_SIZE)
 		return;
 
 	for (y = 0; y < qr->grid_size; y++) {

@@ -1,110 +1,57 @@
-# Plano de Execução e Análise de Riscos — DEX0199
+# Plano de Execução e Implantação — DEX0199 (18 Escolas do DF / Fevereiro)
 
-Este plano transforma o MVP já implementado na branch `dev` em um sistema **estável no mundo real**, preparado para os problemas reais de um laboratório escolar (queda de Wi-Fi, queda de energia, variação de hardware, iluminação e rotina de professores/alunos).
-
----
-
-## 1. O que Pode Dar Errado (e Como Blindar Antes)
-
-### A. Comunicação entre ESP32-S3 e CYD (ESP-NOW + Wi-Fi)
-> [!WARNING]
-> **Risco crítico — Descasamento de canal Wi-Fi:** O rádio ESP-NOW só entrega pacotes se a S3 e a CYD estiverem no **mesmo canal**. Se a CYD conectar no Wi-Fi da escola (ex.: canal 6) e a S3 perder o Wi-Fi (caindo para o canal 1), a S3 lerá o QR Code, piscará o LED, mas a CYD não receberá nada.
-
-* **Como resolver de forma inteligente:**
-  1. Implementar um **ACK rápido via ESP-NOW** (CYD devolve 1 pacote de confirmação de 8 bytes ao receber o QR).
-  2. Se a S3 não receber o ACK no canal atual, ela faz um **varrimento automático** nos canais mais comuns (`1, 6, 11` e depois `1..13` — leva menos de 150 ms) até receber o ACK e trava naquele canal.
-  3. **Bônus físico:** colocar um LED verde/vermelho (ou buzzer) na S3 que só dá o "bip de sucesso" quando a CYD confirmar o recebimento.
-
-### B. Rede Escolar (Wi-Fi, Firewall e IP)
-* **O que pode dar errado:**
-  * Wi-Fi escolar com **portal cativo** (tela de login web) ou **WPA2-Enterprise** impede ESP32 de conectar.
-  * **Isolamento de clientes (AP Isolation)** bloqueia a comunicação entre a CYD e um PC na mesma rede.
-  * O IP do PC muda por DHCP após reiniciar, quebrando o `SERVER_URL`.
-  * Firewall do Windows bloqueia a porta `8000`.
-* **Como resolver de forma inteligente:**
-  * **Curto prazo (bancada e piloto):** testar primeiro com o **hotspot do celular** ou um roteador simples dedicado ao laboratório (IP fixo reservado por MAC).
-  * **Médio prazo (produção):** subir `server/dex_server.py` em uma hospedagem simples com HTTPS (ex.: VPS, Railway ou Render) — o firmware já suporta `https://` em `SERVER_URL`. Assim o sistema independe de IP local e os professores acessam o painel web de qualquer lugar.
-  * **Melhoria recomendada no firmware:** adicionar **2 redes Wi-Fi de fallback** em `config.h` (ex.: `1ª: Wi-Fi da escola`, `2ª: Hotspot do celular do professor` para forçar sincronização de emergência).
-
-### C. Hardware, Energia e Montagem Física
-* **Queda de tensão (*Brownout*):** ESP32-S3 com câmera + Wi-Fi e CYD com backlight + PN532 têm picos de 400–500 mA. Cabos USB finos ou portas USB fracas causam reinícios aleatórios na hora da leitura.
-  * *Solução:* Usar **fontes 5V / 2A** dedicadas e cabos USB curtos de boa qualidade.
-* **Barramento I2C (`PN532` + `DS3231` no conector `CN1`):**
-  * Conferir chaves DIP do PN532 V3 em modo I2C (`1` e `0`).
-  * Alimentar o módulo `DS3231` sempre em **3.3V** com pilha **CR2032 nova** (evita sobrecarga de bateria presente em módulos ZS-042 ligados em 5V).
-  * Fazer **1 sincronização online inicial** antes de ir para campo para acertar o relógio interno do RTC.
-* **Calibração do Touch da CYD:** Lotes diferentes da CYD podem ter eixos invertidos ou deslocados.
-  * *Solução:* Validar os 4 cantos no Serial Monitor antes do piloto e ajustar `TOUCH_MIN_X/MAX_X/MIN_Y/MAX_Y` em `firmware-cyd/config.h`.
-* **Queda de energia durante escrita na Flash:**
-  * *Solução:* Já usamos escrita atômica (`/fila.tmp` → `/fila.jsonl`) na fila; vale aplicar o mesmo padrão (`/catalogo.tmp` → `/catalogo.json`) para proteger o catálogo local contra corrupção em quedas abruptas de energia.
-
-### D. Leitura de QR Code no Dia a Dia (Ergonomia)
-* **O que pode dar errado:** Lente fora de foco, reflexo de lâmpada fluorescente em etiqueta plastificada brilhante, ou QR Code denso demais (URL longa).
-* **Como resolver de forma inteligente:**
-  * **Gabarito físico ("berço de leitura"):** fazer em MDF/impressão 3D no próprio Lab Maker um suporte fixo segurando a ESP32-S3 a uma distância fixa (~12–18 cm) apontada para uma base fosca onde o aluno apenas encosta o item. Elimina tremedeira e erro de foco.
-  * **Códigos curtos:** manter o padrão `DEX-0001` (8 caracteres = QR versão 1, módulos grandes, leitura em < 50 ms mesmo em baixa luz).
-  * **Acabamento fosco:** proteger a etiqueta impressa com fita fosca (nunca fita brilhante sob luz forte).
-
-### E. Fator Humano (Adoção no Laboratório)
-* **O que pode dar errado:** Se emprestar 1 kit levar 30 segundos, ninguém usa na correria da troca de aula.
-* **Como resolver de forma inteligente:**
-  * Colar um **cartão de 3 passos** ao lado do Kiosk (*1. Encoste o crachá → 2. Toque em Empréstimo → 3. Passe o item na câmera*).
-  * Criar um **kit-piloto** com 10 itens etiquetados antes de cadastrar o laboratório inteiro.
+Este plano consolida o roteiro prático de montagem, validação e implantação do **DEX0199 v2.0** utilizando exclusivamente as placas do laboratório da UnB + itens essenciais de baixo custo, pronto para entrar em operação antes do início das aulas no Distrito Federal.
 
 ---
 
-## 2. Plano de Execução em 5 Fases
+## 1. Riscos Críticos Já Blindados na Arquitetura v2.0
+
+| Risco Anterior (v0.1/v1) | Como foi Eliminado na v2.0 |
+| :--- | :--- |
+| **Câmera HTTP aberta na rede escolar (LGPD/ECA)** | Wi-Fi da ESP32-S3 **100% desligado** em operação; SoftAP isolado `DEX-CAM-CAL` só abre segurando `BOOT` 3 s e desliga em 5 min. |
+| **Split-brain de canal Wi-Fi / ESP-NOW + crosstalk multi-totem** | Substituído por **link UART 1-fio** (`S3 TX → CYD P3 IO35`, `115200 bps` com checksum XOR). Zero rádio na S3, zero interferência entre bancadas! |
+| **Conflito `VSPI` na CYD + logout instantâneo `millis()`** | `#define USE_HSPI_PORT` adicionado em `User_Setup.h` e comparação segura com `millis()` fresco em `loop()`. |
+| **Failover `4×AA + MP1584EN + 2×SS34` (brownout) + `CR2032` no `ZS-042`** | Substituído por **fonte USB-C `5 V / 3 A` INMETRO + PTC 2 A + TVS `SMBJ5.0A` + Cap `470 µF`** (e Mini-UPS 5 V pronto opcional); remoção obrigatória de `R4` (200 Ω) no `ZS-042`; `PN532` alimentado em `5 V` (fora do LDO da CYD). |
+| **Recompilar firmware para cada uma das 18 escolas** | **1 binário universal** para a S3 e **1 binário universal** para a CYD com **Portal Cativo (`DEX0199-SETUP`)** salvando tudo em NVS + calibração de touch na tela + `partitions.csv` dual-OTA. |
+| **Filas de 12–29 min por aula (sem crachá para aluno)** | **Devolução Expressa (<1,5 s sem login)** na tela inicial, remoção do `delay(1200)` no login, troca rápida de crachá, **feedback pós-aula opcional** e campo opcional `turma_beneficiario`. |
+| **Desgaste de Flash LittleFS + corrupção em queda de energia** | `ETag`/`304 Not Modified` (corta >99% das escritas em idle), streaming snapshot → `/catalogo.tmp`, recovery `.tmp`, quarentena anti-*poison-pill* e UUID v4 por TRNG (`esp_fill_random`). |
+| **Colisões, peças flutuando e desfoque no 3D v0.1** | Redesign **v2.0 em 7 peças planas (0% suportes, mesa `180×180 mm`, ~291 g)** com `0` colisões, `0` arestas non-manifold, furos M3 com erro `0,000 mm` e óptica `VGA @ 175 mm` lendo QRs de `20–30 mm` (`≥ 3,36 px/mód`). |
+
+---
+
+## 2. Roteiro de Execução até Fevereiro (5 Marcos)
 
 ```mermaid
 flowchart LR
-    F1["Fase 1\nBancada Isolada\n(1-2 dias)"] --> F2["Fase 2\nIntegração Offline\n+ Sync (1-2 dias)"]
-    F2 --> F3["Fase 3\nEndurecimento\n(2-3 dias)"]
-    F3 --> F4["Fase 4\nGabinete & Etiquetas\n(2-3 dias)"]
-    F4 --> F5["Fase 5\nPiloto na Escola\n(1 semana)"]
+    M1["Marco 1: Impressao e Bancada (3-4 dias)"] --> M2["Marco 2: Teste de Fogo Offline+Sync (2 dias)"]
+    M2 --> M3["Marco 3: Piloto 1 Escola UnB/DF (1 semana)"]
+    M3 --> M4["Marco 4: Producao Lote 18 Escolas (2-3 sem)"]
+    M4 --> M5["Marco 5: Rollout DF e Operacao (Fevereiro)"]
 ```
 
-### Fase 1 — Validação Isolada na Bancada
-*Objetivo: provar que cada peça funciona sozinha antes de juntar tudo.*
+### Marco 1 — Validação do Protótipo #1 na Bancada da UnB (3–4 dias)
+- [ ] **Software:** Rodar `python -B -W error server/test_server.py` (confirmar 14/14 OK) e `python -B hardware/3d/validar_3d.py` (confirmar 100% PASS).
+- [ ] **Eletrônica Segura:** Remover o resistor **`R4` (200 Ω)** do módulo `DS3231 ZS-042` (medir `0,00 V` no suporte da CR2032); validar no multímetro `SDA/SCL ≤ 3,4 V` no `PN532` em `5 V` com DIP `1/0`; conferir pinagem `CN1`/`P3`/`P1` da CYD.
+- [ ] **Impressão 3D v2.0:** Imprimir as 7 peças em `hardware/3d/stl/` (PETG ou PLA escuro fosco na base, **0% suportes**, `0,20 mm`, 3 perímetros, 20% infill — ~291 g total) e montar com parafusos/porcas M3 comuns + lastro `500 g` + pés de silicone.
+- [ ] **Gravação & Calibração:**
+  1. Gravar `firmware-s3` (PSRAM `OPI PSRAM`); segurar `BOOT` 3 s → conectar no Wi-Fi `DEX-CAM-CAL` → `http://192.168.4.1/` → focar lente em um QR `25×25 mm` no berço → reiniciar (Wi-Fi desliga).
+  2. Gravar `firmware-cyd` (com `User_Setup.h` contendo `USE_HSPI_PORT` e `partitions.csv`); abrir **`CFG`** na tela → calibrar os 4 cantos do touch e configurar Wi-Fi/`SERVER_URL`/`API_KEY`/`escola_id` pelo Portal Cativo `DEX0199-SETUP`.
 
-- [ ] **Servidor:** Rodar `python server/dex_server.py --reset`, abrir `http://localhost:8000/` (`admin`/`admin`) e confirmar os 5 itens demo e os 2 crachás cadastrados.
-- [ ] **ESP32-S3:** Gravar `firmware-s3` (`PSRAM: OPI PSRAM` + `Huge APP`), abrir `http://<IP_DA_S3>/`, ajustar foco/distância usando um QR impresso com `DEX-0001` e confirmar `lidos > 0` e tempo de decode < 150 ms.
-- [ ] **CYD:** Copiar `User_Setup.h` para `TFT_eSPI`, gravar `firmware-cyd` (`Huge APP`), confirmar no Serial Monitor: `LittleFS OK`, `NFC PN532 OK`, `RTC DS3231 detectado` e `ESP-NOW Receptor ativo`.
-- [ ] **Touch & Crachás:** Aproximar seu crachá NFC (se aparecer "não autorizado", copiar o UID exibido na tela e cadastrar em **Usuários** no painel web).
+### Marco 2 — Teste de Fogo Offline + Confiabilidade (2 dias)
+- [ ] Confirmar no Painel Web (`http://localhost:8000/`, trocar a senha padrão `admin` no 1º acesso!) que a CYD está **online** e reportando **`Câmera S3: OK`**, **`NFC: OK`** e **`RTC: OK`**.
+- [ ] Desligar o Wi-Fi → testar: login de professor → abrir aula → emprestar 3 itens (QR `25 mm` + NFC + caixa por quantidade) → **cortar a energia da tomada e religar** → confirmar `PEND:N` preservado → testar **Devolução Expressa** na tela inicial → encerrar aula pulando feedback.
+- [ ] Religar o Wi-Fi → confirmar drenagem automática de `PEND:0`, `304 Not Modified` nos snapshots seguintes e histórico exato no painel.
 
-### Fase 2 — Teste de Fogo: Offline + ESP-NOW + Sincronização
-*Objetivo: simular exatamente o cenário escolar sem Wi-Fi.*
+### Marco 3 — Piloto Controlado em 1 Laboratório (1 semana)
+- [ ] Imprimir 15–20 etiquetas QR **`25×25 mm` ou `30×30 mm`** direto pelo botão **Etiquetas QR** do Painel Web em papel **BOPP/Poliéster fosco** (ou laminado fosco) + tags NFC anti-metal para ferramentas metálicas.
+- [ ] Acompanhar 3 métricas reais: tempo médio de retirada/devolução (**meta < 5 s** na Devolução Expressa), taxa de leitura QR na 1ª tentativa (**meta > 95%**), e zero perda de eventos em quedas de Wi-Fi/energia.
 
-- [ ] **Teste Online:** Com servidor rodando e Wi-Fi ligado, tocar em **SINCRONIZAR** na CYD → confirmar `ONLINE` e catálogo atualizado.
-- [ ] **Corte de Wi-Fi:** Desligar o roteador (ou o servidor) → CYD muda para `OFFLINE`.
-- [ ] **Operação 100% Offline:**
-  1. Passar crachá do Professor na CYD → entrar no menu;
-  2. Abrir uma **AULA**;
-  3. Ir em **EMPRESTIMO → BANCADA** e passar `DEX-0001` na câmera da ESP32-S3 → confirmar que a CYD recebe via ESP-NOW em < 1 s e mostra `EMPRESTADO`;
-  4. Conferir que o contador `PEND:N` no topo subiu;
-  5. **Desligar e religar a CYD da tomada** → confirmar que `PEND:N` continua salvo na `LittleFS`!
-- [ ] **Volta do Wi-Fi:** Religar o roteador/servidor → aguardar até 15 s (ou tocar em **SINCRONIZAR**) → confirmar `PEND:0` na CYD e conferir no Painel Web se a aula, o empréstimo e o horário do RTC apareceram exatamente na ordem certa em **Histórico**.
+### Marco 4 — Linha de Montagem Enxuta para as 18 Escolas do DF (2–3 semanas)
+- [ ] Cadastrar as **18 escolas** e respectivas contas de coordenadores na aba **Escolas/Admins** do servidor central (ou implantar 1 Mini PC/Raspberry Pi Linux com `systemd` + backup 3-2-1 automático por escola, conforme disponibilidade de rede HTTPS).
+- [ ] Padronizar checklist de bancada por unidade (QA/QC em 10 min/totem): remoção `R4` do `ZS-042`, conferência `SDA/SCL ≤ 3,4 V`, gravação do binário único S3 + binário único CYD, teste de foco `DEX-CAM-CAL`, teste de bip `GPIO26` e teste de sync na escola destino via Portal Cativo.
+- [ ] Preparar **2 unidades sobressalentes (~10%)** para troca rápida (*swap*) sem parar nenhum laboratório durante o semestre.
 
-### Fase 3 — Endurecimento Técnico (Melhorias de Alta Alavancagem)
-*Objetivo: eliminar os 3 pontos mais frágeis antes do piloto.*
-
-- [ ] **ESP-NOW com ACK + troca automática de canal** (garante comunicação S3 ↔ CYD mesmo se apenas uma das placas perder o Wi-Fi).
-- [ ] **Escrita atômica no `/catalogo.json`** (`/catalogo.tmp` → rename) para proteção contra queda de energia.
-- [ ] **2ª rede Wi-Fi de fallback** em `config.h` (escola + hotspot de emergência).
-- [ ] **Decisão de hospedagem do servidor:** escolher entre PC/Raspberry fixo no laboratório ou deploy na nuvem (`https://`).
-
-### Fase 4 — Acabamento Físico (Mentalidade Maker)
-*Objetivo: deixar o hardware à prova de uso diário por alunos.*
-
-- [ ] Montar suporte/caixa para a **CYD + PN532 + DS3231** (deixando a área do leitor NFC marcada com um adesivo "Encoste o Crachá Aqui").
-- [ ] Montar o **berço fixo da câmera ESP32-S3** na distância exata de foco validada na Fase 1 (com boa iluminação).
-- [ ] Imprimir **10 a 15 etiquetas QR** (`DEX-0001`..`DEX-0015`) com código curto e proteção fosca, colar nos itens do piloto e cadastrar no painel web.
-
-### Fase 5 — Piloto Controlado na Escola (1 Semana)
-*Objetivo: validar usabilidade real com baixo risco.*
-
-- [ ] Escolher **1 professor + 1 monitor + 1 turma** durante 1 semana usando apenas os 10–15 itens etiquetados.
-- [ ] Observar 3 métricas simples:
-  1. Tempo médio de empréstimo/devolução (meta: **< 10 segundos**);
-  2. Taxa de sucesso na 1ª tentativa de leitura QR e NFC (meta: **> 95%**);
-  3. Eventos sincronizados sem perda após quedas de Wi-Fi (meta: **100%**).
-- [ ] Ao fim da semana, revisar a aba **Auditoria & Alertas** e **Feedback** no painel web, ajustar o que incomodou os usuários e então expandir para o laboratório inteiro e fazer merge da `dev` para a `main`.
+### Marco 5 — Entrega nas Escolas e Rotina Operacional (Fevereiro)
+- [ ] Fixar cada totem na bancada (pés de silicone + ancoragem opcional pelas 2 orelhas laterais da `05_tampa_inferior`) em altura ergonômica acessível (`0,80–0,95 m`).
+- [ ] Colar cartão visual de 3 passos ao lado do totem (*1. Devolução rápida: passe o item direto na câmera | 2. Retirada: encoste crachá do Professor/Monitor → Empréstimo → passe o item*).
+- [ ] Entregar crachás NFC apenas a docentes e monitores autorizados; orientar revisão semanal da aba **Quarentena Sync** e **Alertas**.

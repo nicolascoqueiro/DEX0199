@@ -1,9 +1,20 @@
 __pycache__/
 *.py[cod]
+.pytest_cache/
 *.db
 *.db-wal
 *.db-shm
+*.bak
+backups/
 server/dados/
+server/backups/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Segredos locais de implantacao (copie de server/config.example.json).
+# Para evitar commitar credenciais reais em producao nas escolas do DF, use:
+#   git update-index --skip-worktree server/config.json firmware-cyd/config.h firmware-s3/config.h
+# server/config.json
+# firmware-cyd/config.h
+# firmware-s3/config.h

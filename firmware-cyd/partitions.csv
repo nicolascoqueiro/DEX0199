@@ -1,0 +1,9 @@
+# Name,   Type, SubType, Offset,   Size,     Flags
+# Tabela de particoes 4 MB para DEX0199 CYD v3.0:
+#   nvs (20K) + otadata (8K) + app0 (1472K) + app1 (1472K) + littlefs (1088K) = 4096K
+# Nota: SubType 'spiffs' garante compatibilidade com gen_esp32part.py em Core v2.x e v3.x.
+nvs,      data, nvs,     0x9000,   0x5000,
+otadata,  data, ota,     0xE000,   0x2000,
+app0,     app,  ota_0,   0x10000,  0x170000,
+app1,     app,  ota_1,   0x180000, 0x170000,
+littlefs, data, spiffs,  0x2F0000, 0x110000,

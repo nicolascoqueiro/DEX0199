@@ -1,15 +1,15 @@
-# Arquitetura da Aplicação
+# Arquitetura da Aplicação (v2.0 — UART 1-Fio + Offline-First + Multi-Escola DF)
 
-O MVP adota uma arquitetura em **3 camadas na rede local**:
+A aplicação adota uma arquitetura **enxuta em 3 camadas**, projetada para operar **100% offline** nas salas de aula e sincronizar automaticamente com o servidor central (local na escola ou na nuvem HTTPS) atendendo até as **18 escolas do DF**:
 
-1. **Camada de Coleta e Interface Física (ESP32):**
-   - **Terminal Kiosk (`firmware-cyd`):** autentica operadores por crachá NFC e executa fluxos de empréstimo, aula, cadastro, ocorrência e conferência via tela touchscreen.
-   - **Estação Óptica (`firmware-s3`):** lê QR Codes continuamente e publica na fila `/api/camera/leitura`.
+1. **Camada de Coleta e Interface Física (`firmware-s3` → `firmware-cyd`):**
+   - **Estação Óptica (`firmware-s3` v3.0):** lê QR Codes em `VGA 640×480` (`quirc float32`, Core 1 + idle throttle) com **Wi-Fi 100% desligado** em operação normal (conformidade LGPD/ECA em ambiente com menores) e envia frames `$QR` / `$HB` com checksum XOR via **1 fio UART (`115200 bps`)** direto para a CYD (`P3 GPIO35`). Segurar `BOOT` por 3 s abre SoftAP isolado temporário (`DEX-CAM-CAL`, 5 min) apenas para calibrar o foco da lente.
+   - **Terminal Kiosk (`firmware-cyd` v3.0):** autentica docentes/monitores/admins por crachá NFC (`PN532` I2C 50 kHz), registra timestamps via `DS3231`, oferece feedback sonoro (`GPIO26`) + LED RGB (`GPIO4/16/17`) + Devolução Expressa na tela inicial, persiste eventos atomicamente em `LittleFS` (`/fila.jsonl` com UUID v4 + recovery `.tmp`) e sincroniza por `POST /api/sync/lote` + `GET /api/sync/snapshot` (streaming + `ETag`/`304 Not Modified`). Toda a configuração (Wi-Fi, `SERVER_URL`, `API_KEY`, `DEVICE_ID`, `escola_id`, touch) é salva em **NVS via Portal Cativo** (`DEX0199-SETUP`), dispensando recompilação por escola.
 
 2. **Camada de Serviço e Persistência (`server/` + `database/`):**
-   - `server/dex_server.py`: servidor HTTP multithread (stdlib Python) com autenticação `X-Api-Key` + `X-Sessao` para dispositivos e HTTP Basic para o painel web.
-   - `server/servicos.py`: regras de negócio transacionais.
-   - `server/db.py`: inicialização automática do SQLite em modo WAL com `PRAGMA foreign_keys = ON`.
+   - [server/dex_server.py](../../server/dex_server.py): servidor HTTP multithread (Python 3 stdlib, timeout de socket 15 s, TLS opcional) com autenticação **cookie `HttpOnly; SameSite=Strict`** + hash `scrypt` para o painel web, anti-CSRF (`X-Requested-With` / `Origin`, rejeitando `form-urlencoded` com `415`), headers `CSP` estrito / `X-Frame-Options` / `nosniff`, rate limiting por IP, streaming de `/backup.db` e manutenção/backup automático diário.
+   - [server/servicos.py](../../server/servicos.py): regras de negócio transacionais sem TOCTOU (`BEGIN IMMEDIATE` + `SAVEPOINT`), idempotência atômica por UUID, quarentena de conflitos (`sync_quarentena`), abatimento FIFO de ocorrências por quantidade, isolamento multi-escola (`escola_id`) e conformidade LGPD (anonimização + expurgo automático de `leitura`/`sessao`).
+   - [server/db.py](../../server/db.py): SQLite em modo `WAL` com migração automática de schema (`v1/v2 → v3`) e rotação de backups via Online Backup API.
 
 3. **Camada de Gestão Web (`server/static/`):**
-   - Painel responsivo para cadastro de usuários/crachás, tipos de itens, itens individuais, acompanhamento de empréstimos, resolução de ocorrências, conferências, auditoria/alertas, backup do `.db` e simulador de leitura QR.
+   - Painel responsivo e acessível (WCAG/ARIA, **zero handlers inline** compatível com CSP estrito) com login por sessão, seletor de escola DF, gestão de contas administrativas, inventário com paginação/filtros/CSV, **gerador imprimível de folhas de etiquetas QR** (SVG puro ISO/IEC 18004), acompanhamento de empréstimos/turmas, ocorrências, conferências, **Quarentena Sync**, auditoria/alertas com justificativa, status da câmera S3 integrada e download de backup.
