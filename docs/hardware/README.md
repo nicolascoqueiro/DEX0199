@@ -2,6 +2,10 @@
 
 Este documento descreve a **versão v2.0 (enxuta, de baixo custo e validada computacionalmente)** do totem DEX0199, projetada para utilizar **exatamente as peças disponíveis no laboratório da UnB** (sem placa PCB customizada) e ser replicável nas **15 escolas públicas do DF + UnB** antes do início das aulas.
 
+> [!TIP]
+> **Novo em eletrônica ou quer o passo a passo ilustrado completo?**  
+> Consulte o **[Guia Completo de Montagem Física Ilustrado (Nível Iniciante)](GUIA_MONTAGEM_FISICA.md)** — com 11 imagens técnicas e renders 3D reais, mapa de todos os pontos de solda, pinagem placa-a-placa, passagem de fios, mapa dos 28 parafusos M3 e orçamento completo.
+
 > [!CAUTION]
 > **LEIA ANTES DE ENERGIZAR QUALQUER PLACA (2 REGRAS OBRIGATÓRIAS DE SEGURANÇA):**
 > 1. **Módulo RTC `DS3231 ZS-042`:** **REMOVA FISICAMENTE o resistor `R4` (200 Ω) ou o diodo `1N4148`** da plaquinha do DS3231 antes de encaixar uma pilha `CR2032` não-recarregável! Mesmo alimentado em 3,3 V, esse circuito aplica ~2,85 V contínuos sobre a pilha de lítio primária (risco de vazamento/ruptura). Confirme **`0,00 V`** nos contatos do suporte vazio com o multímetro.
