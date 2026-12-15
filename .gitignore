@@ -1,9 +1,18 @@
 __pycache__/
 *.py[cod]
+.pytest_cache/
 *.db
 *.db-wal
 *.db-shm
+*.bak
+backups/
 server/dados/
+server/backups/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Segredos locais de implantacao (copie de server/config.example.json).
+server/config.json
+# Para evitar commitar credenciais Wi-Fi locais nos firmwares, use:
+#   git update-index --skip-worktree firmware-cyd/config.h firmware-s3/config.h

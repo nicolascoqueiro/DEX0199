@@ -1,0 +1,39 @@
+body {
+  font-family: Arial, sans-serif;
+  margin: 12mm;
+  color: #000;
+}
+h1 {
+  font-size: 16px;
+  margin-bottom: 10px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8mm;
+}
+.tag {
+  border: 1px dashed #666;
+  padding: 6px;
+  text-align: center;
+  page-break-inside: avoid;
+}
+.t-nome {
+  font-weight: bold;
+  font-size: 11px;
+  margin-top: 4px;
+}
+.t-sub {
+  font-size: 9px;
+  color: #444;
+}
+.t-cod {
+  font-family: monospace;
+  font-size: 11px;
+  margin-top: 2px;
+}
+@media print {
+  .no-print {
+    display: none;
+  }
+}

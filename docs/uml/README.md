@@ -1,32 +1,29 @@
-# Diagramas UML e Fluxos do MVP
+# Diagramas UML e Fluxos Operacionais
 
-## Fluxo de Empréstimo com Câmera ESP32-S3 + Kiosk CYD
+## Fluxo de Empréstimo Offline-First (Câmera ESP32-S3 -> UART -> Kiosk CYD -> Sync)
 
 ```mermaid
 sequenceDiagram
     actor Op as Operador (Prof/Monitor)
-    participant CYD as Terminal Kiosk (ESP32 CYD)
-    participant S3 as Estação Óptica (ESP32-S3)
-    participant SRV as Servidor Local (Python + SQLite)
+    participant S3 as Estação Óptica (ESP32-S3, Wi-Fi OFF)
+    participant CYD as Terminal Kiosk (ESP32 CYD + LittleFS)
+    participant SRV as Servidor Central (Python + SQLite)
 
-    Op->>CYD: Aproxima crachá NFC
-    CYD->>SRV: POST /api/kiosk/login {tag}
-    SRV-->>CYD: 200 {token, perfil, aula, ttl_s}
+    Op->>CYD: Aproxima crachá NFC (PN532)
+    CYD->>CYD: Valida crachá no /catalogo.json local (offline)
 
     Op->>CYD: Seleciona EMPRESTIMO (BANCADA ou CASA)
-    Op->>S3: Mostra QR Code do item na câmera
-    S3->>S3: Decodifica QR via quirc (QVGA)
-    S3->>SRV: POST /api/camera/leitura {codigo, origem:"qr"}
-    SRV-->>S3: 200 {ok:true}
+    Op->>S3: Apresenta QR Code do item no berço
+    S3->>S3: Decodifica QR via quirc (VGA 640x480)
+    S3->>CYD: UART 1-fio ($QR,<seq>,<codigo>*<XOR>)
+    CYD->>CYD: Atualiza /catalogo.json e grava evento em /fila.jsonl
+    CYD-->>Op: Exibe confirmação visual + sinal sonoro
 
-    loop Polling a cada 700ms
-        CYD->>SRV: GET /api/kiosk/leitura
-    end
-    SRV-->>CYD: 200 {codigo, origem:"qr"}
-
-    CYD->>SRV: POST /api/kiosk/movimentar {codigo, modalidade}
-    SRV-->>CYD: 200 {acao:"emprestado", msg:"..."}
-    CYD-->>Op: Exibe confirmação na tela
+    Note over CYD,SRV: Quando houver Wi-Fi (assíncrono)
+    CYD->>SRV: POST /api/sync/lote (X-Api-Key, X-Dispositivo, X-Escola-Id)
+    SRV-->>CYD: 200 {confirmados, rejeitados, epoch}
+    CYD->>SRV: GET /api/sync/snapshot (If-None-Match: ETag)
+    SRV-->>CYD: 200 (ou 304 Not Modified)
 ```
 
 ## Ciclo de Estados de um Item Físico

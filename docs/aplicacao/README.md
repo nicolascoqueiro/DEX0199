@@ -1,15 +1,15 @@
-# Arquitetura da Aplicação
+# Arquitetura da Aplicação (v2.0 — UART 1-Fio + Offline-First + Multi-Escola)
 
-O MVP adota uma arquitetura em **3 camadas na rede local**:
+A aplicação adota uma arquitetura em **3 camadas**, projetada para operar integralmente offline em laboratório escolar (desenvolvida com os recursos do Kit GE1 de uma unidade escolar) e sincronizar automaticamente com o servidor central, mantendo isolamento multi-escola preparado para replicação na Rede Mais Ciência (DF):
 
-1. **Camada de Coleta e Interface Física (ESP32):**
-   - **Terminal Kiosk (`firmware-cyd`):** autentica operadores por crachá NFC e executa fluxos de empréstimo, aula, cadastro, ocorrência e conferência via tela touchscreen.
-   - **Estação Óptica (`firmware-s3`):** lê QR Codes continuamente e publica na fila `/api/camera/leitura`.
+1. **Camada de Coleta e Interface Física (`firmware-s3` -> `firmware-cyd`):**
+   - **Estação Óptica (`firmware-s3` v3.0):** decodifica QR Codes em `VGA 640×480` (`quirc float32`, Core 0 + *idle throttle*) com o rádio Wi-Fi permanentemente desligado em operação normal (conformidade LGPD/ECA em ambiente com menores) e transmite frames `$QR` / `$HB` protegidos por checksum XOR-8 via **link serial UART 1-fio (`115200 bps`)** diretamente para a CYD (`P3 GPIO 35`). A retenção do botão `BOOT` por `3 s` habilita um SoftAP isolado temporário (`DEX-CAM-CAL`, `5 min`) exclusivamente para calibração de foco.
+   - **Terminal Kiosk (`firmware-cyd` v3.0):** autentica docentes, monitores e administradores por crachá NFC (`PN532` I2C `50 kHz`), registra timestamps via `DS3231`, provê feedback sonoro (`GPIO 26`, compatível com buzzer passivo do Kit GE1 ou alto-falante `8 Ω`), LED RGB (`GPIO 4/16/17`) e Devolução Expressa na tela inicial, persiste eventos atomicamente em `LittleFS` (`/fila.jsonl` com UUID v4 + recuperação `.tmp`) e sincroniza por `POST /api/sync/lote` + `GET /api/sync/snapshot` (streaming + `ETag`/`304 Not Modified`). Toda a parametrização (`Wi-Fi`, `SERVER_URL`, `API_KEY`, `DEVICE_ID`, `escola_id`, calibração touch) reside em memória **NVS via Portal Cativo** (`DEX0199-SETUP`), eliminando recompilações por escola.
 
 2. **Camada de Serviço e Persistência (`server/` + `database/`):**
-   - `server/dex_server.py`: servidor HTTP multithread (stdlib Python) com autenticação `X-Api-Key` + `X-Sessao` para dispositivos e HTTP Basic para o painel web.
-   - `server/servicos.py`: regras de negócio transacionais.
-   - `server/db.py`: inicialização automática do SQLite em modo WAL com `PRAGMA foreign_keys = ON`.
+   - [server/dex_server.py](../../server/dex_server.py): servidor HTTP multithread em biblioteca padrão Python 3 (timeout de socket `15 s`, suporte opcional a TLS) com autenticação via **cookie `HttpOnly; SameSite=Strict`** + hash `scrypt` para o painel web, proteção anti-CSRF (`X-Requested-With` / `Origin`, rejeitando `form-urlencoded` com `415`), cabeçalhos `CSP` estrito / `X-Frame-Options` / `nosniff`, limitação de taxa por IP, streaming de `/backup.db` e manutenção/backup rotativo diário.
+   - [server/servicos.py](../../server/servicos.py): regras de negócio transacionais livres de TOCTOU (`BEGIN IMMEDIATE` + `SAVEPOINT`), idempotência atômica por UUID, quarentena de conflitos (`sync_quarentena`), abatimento FIFO de ocorrências por quantidade, isolamento multi-escola (`escola_id`) e conformidade LGPD (anonimização e expurgo automático de `leitura`/`sessao`).
+   - [server/db.py](../../server/db.py): SQLite em modo `WAL` com migração automática de schema (`v1/v2/v3 -> v4`) e rotação de backups pela Online Backup API.
 
 3. **Camada de Gestão Web (`server/static/`):**
-   - Painel responsivo para cadastro de usuários/crachás, tipos de itens, itens individuais, acompanhamento de empréstimos, resolução de ocorrências, conferências, auditoria/alertas, backup do `.db` e simulador de leitura QR.
+   - Painel responsivo e acessível (WCAG/ARIA, sem handlers inline para conformidade com CSP estrito) com autenticação por sessão, seletor de escola, gestão de contas administrativas, inventário com paginação/filtros/CSV, **gerador imprimível de folhas de etiquetas QR** (SVG ISO/IEC 18004), acompanhamento de empréstimos/turmas, ocorrências, conferências, **Quarentena Sync**, auditoria/alertas com justificativa, telemetria da câmera S3 integrada e download de backup.
