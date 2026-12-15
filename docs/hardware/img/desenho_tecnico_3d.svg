@@ -3,7 +3,7 @@
   <rect x="14" y="14" width="1212" height="832" fill="none" stroke="#334155" stroke-width="2" rx="8"/>
 
   <!-- Cabecalho -->
-  <text x="32" y="46" fill="#60a5fa" font-size="21" font-weight="bold">DEX0199 - PROJETO MECANICO 3D v2.0 (VALIDADO MANIFOLD &amp; DFM 0% SUPORTES)</text>
+  <text x="32" y="46" fill="#60a5fa" font-size="21" font-weight="bold">DEX0199 - PROJETO MECANICO 3D v2.0 (VALIDADO MANIFOLD &amp; DFM FDM)</text>
   <text x="32" y="68" fill="#94a3b8" font-size="12.5">Unidades: mm | Mesa min.: 180x180 mm (Bambu A1 Mini / Ender 3) | Fixacao: Porcas M3 cativas (5.6 mm) | Optica OV2640 VGA: d = 175 mm | Massa PLA estimada: ~292 g</text>
 
   <!-- ==================== VISTA FRONTAL (X vs Z) ==================== -->
@@ -150,7 +150,7 @@
   <!-- ==================== TABELA DE PECAS E ESPECIFICACOES v2.0 ==================== -->
   <g transform="translate(32, 560)">
     <rect x="0" y="0" width="1176" height="266" fill="#1e293b" stroke="#334155" stroke-width="1.5" rx="6"/>
-    <text x="18" y="26" fill="#60a5fa" font-size="13.5" font-weight="bold">LISTA DE PECAS v2.0 (100% MANIFOLD, ZERO SUPORTES, MESA 180x180 mm, PORCAS M3 CATIVAS)</text>
+    <text x="18" y="26" fill="#60a5fa" font-size="13.5" font-weight="bold">LISTA DE PECAS v2.0 (100% MANIFOLD, MESA 180x180 mm, PORCAS M3 CATIVAS)</text>
     <text x="18" y="50" fill="#e2e8f0" font-size="11.5">1. 01_base_e_berco_qr.stl         | 160.0 x 166.0 x  25.0 mm | 20576 tris | ~73.1 g | Imprimir invertida (Z=28 na mesa PEI)</text>
     <text x="18" y="70" fill="#e2e8f0" font-size="11.5">2. 02_painel_frontal_cyd_nfc.stl  | 160.0 x  54.0 x  56.0 mm |  1020 tris | ~36.9 g | Imprimir de face p/ baixo (35 deg)</text>
     <text x="18" y="90" fill="#e2e8f0" font-size="11.5">3. 03_braco_camera_s3.stl         |  94.0 x 161.0 x 170.0 mm |  9776 tris | ~90.6 g | Imprimir deitado em X=0 (161x170mm)</text>
@@ -158,8 +158,8 @@
     <text x="18" y="130" fill="#e2e8f0" font-size="11.5">5. 05_tampa_inferior.stl          | 177.0 x 166.0 x   3.0 mm |  2652 tris | ~44.5 g | Imprimir invertida (rebaixos p/ cima)</text>
     <text x="18" y="150" fill="#e2e8f0" font-size="11.5">6. 06_tampa_painel.stl            | 160.0 x  31.0 x  56.0 mm |  4664 tris | ~15.8 g | Imprimir costas p/ baixo (Y=123)</text>
     <text x="18" y="170" fill="#e2e8f0" font-size="11.5">7. 07_tampa_s3.stl                |  72.0 x  56.0 x   3.0 mm |  1024 tris | ~ 5.1 g | Imprimir plana (Z=233 na mesa)</text>
-    <text x="18" y="204" fill="#fbbf24" font-size="11.5">Hardware Lab UnB: 28x parafusos M3x10/12mm + 16x porcas M3 comuns (sem insertos!) + 4x pes silicone O12mm + 500g lastro aco/arruelas</text>
-    <text x="18" y="224" fill="#34d399" font-size="11.5">Optica OV2640 VGA (640x480) @ d=175mm: FOV 181x136mm (3.54 px/mm) | QR 20mm=3.37, 25mm=4.21, 30mm=5.05 px/mod | Cone 45 deg O10-&gt;18mm</text>
-    <text x="18" y="244" fill="#38bdf8" font-size="11.5">Impressao FDM: PLA/PETG escuro fosco na base | Camada 0.20 mm | 3 perimetros | 20% Gyroid | ZERO suportes em todas as 7 pecas!</text>
+    <text x="18" y="204" fill="#fbbf24" font-size="11.5">Fixadores (28 M3 + 16 porcas cativas): 4x M3x6+arruela (CYD), 8x M3x8, 12x M3x12, 4x M3x14 + 4x pes O12mm + 500g lastro</text>
+    <text x="18" y="224" fill="#34d399" font-size="11.5">Optica OV2640 VGA (640x480) @ d=175mm: FOV 181x136mm (3.53 px/mm) | QR 20mm=3.36, 25mm=4.21, 30mm=5.05 px/mod | Cone 45 deg O10-&gt;18mm</text>
+    <text x="18" y="244" fill="#38bdf8" font-size="11.5">Impressao FDM: PETG/PLA escuro fosco na base | Camada 0.20 mm | 3 perimetros | 20% Gyroid | 0% suportes em 6/7 pecas (tree interno na Peca 02)</text>
   </g>
 </svg>

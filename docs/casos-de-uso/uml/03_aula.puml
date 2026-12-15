@@ -23,7 +23,7 @@ Prof --> UC_Enc
 Prof --> UC_Status
 Mon --> UC_Status
 
-UC_Enc ..> UC_Feed : <<include>>
+UC_Feed ..> UC_Enc : <<extend>>\n[feedback opcional]
 UC_Pend ..> UC_Enc : <<extend>>\n[itens nao devolvidos]
 UC_Perd ..> UC_Pend : <<extend>>\n[marcar como perdidos]
 @enduml

@@ -190,7 +190,7 @@ def _add_captive_nut_floor_boss(mesh, cx, cy, z_out, z_in, z_top, boss_half=4.5,
 
 
 def construir_painel():
-    """Cunha fechada 35 deg: base 100% plana em Z=28.000, imprime de face p/ baixo (0% suportes)."""
+    """Cunha fechada 35 deg: base 100% plana em Z=28.000, imprime de face p/ baixo (suporte tree interno)."""
     mesh = ManifoldMesh("02_painel_frontal_cyd_nfc")
 
     W = D.WALL
@@ -733,9 +733,9 @@ def construir_pedestal():
             nx0, nx1 = D.MAST_X0, mx + nh
         else:
             nx0, nx1 = mx - nh, D.MAST_X1
-        # Porca inferior (Z = 33.0 .. 35.8 -> parafuso M3x10 vindo da Base)
+        # Porca inferior (Z = 33.0 .. 35.8 -> parafuso M3x12 vindo da Base)
         g.sub_box(nx0, nx1, my - nh, my + nh, 33.0, 33.0 + D.M3_NUT_H)
-        # Porca superior (Z = 52.0 .. 54.8 -> parafuso M3x12 vindo do Flange do Braco)
+        # Porca superior (Z = 52.0 .. 54.8 -> parafuso M3x14 vindo do Flange do Braco)
         g.sub_box(nx0, nx1, my - nh, my + nh, 52.0, 52.0 + D.M3_NUT_H)
 
     return g.build()
@@ -883,7 +883,7 @@ def gerar_svg(stats):
   <rect x="14" y="14" width="1212" height="832" fill="none" stroke="#334155" stroke-width="2" rx="8"/>
 
   <!-- Cabecalho -->
-  <text x="32" y="46" fill="#60a5fa" font-size="21" font-weight="bold">DEX0199 - PROJETO MECANICO 3D v2.0 (VALIDADO MANIFOLD &amp; DFM 0% SUPORTES)</text>
+  <text x="32" y="46" fill="#60a5fa" font-size="21" font-weight="bold">DEX0199 - PROJETO MECANICO 3D v2.0 (VALIDADO MANIFOLD &amp; DFM FDM)</text>
   <text x="32" y="68" fill="#94a3b8" font-size="12.5">Unidades: mm | Mesa min.: 180x180 mm (Bambu A1 Mini / Ender 3) | Fixacao: Porcas M3 cativas (5.6 mm) | Optica OV2640 VGA: d = {D.OPTICAL_DIST_D:.0f} mm | Massa PLA estimada: ~{total_mass:.0f} g</text>
 
   <!-- ==================== VISTA FRONTAL (X vs Z) ==================== -->
@@ -1030,11 +1030,11 @@ def gerar_svg(stats):
   <!-- ==================== TABELA DE PECAS E ESPECIFICACOES v2.0 ==================== -->
   <g transform="translate(32, 560)">
     <rect x="0" y="0" width="1176" height="266" fill="#1e293b" stroke="#334155" stroke-width="1.5" rx="6"/>
-    <text x="18" y="26" fill="#60a5fa" font-size="13.5" font-weight="bold">LISTA DE PECAS v2.0 (100% MANIFOLD, ZERO SUPORTES, MESA 180x180 mm, PORCAS M3 CATIVAS)</text>
+    <text x="18" y="26" fill="#60a5fa" font-size="13.5" font-weight="bold">LISTA DE PECAS v2.0 (100% MANIFOLD, MESA 180x180 mm, PORCAS M3 CATIVAS)</text>
 {rows_block}
-    <text x="18" y="204" fill="#fbbf24" font-size="11.5">Hardware Lab UnB: 28x parafusos M3x10/12mm + 16x porcas M3 comuns (sem insertos!) + 4x pes silicone O12mm + 500g lastro aco/arruelas</text>
-    <text x="18" y="224" fill="#34d399" font-size="11.5">Optica OV2640 VGA (640x480) @ d=175mm: FOV 181x136mm (3.54 px/mm) | QR 20mm=3.37, 25mm=4.21, 30mm=5.05 px/mod | Cone 45 deg O10-&gt;18mm</text>
-    <text x="18" y="244" fill="#38bdf8" font-size="11.5">Impressao FDM: PLA/PETG escuro fosco na base | Camada 0.20 mm | 3 perimetros | 20% Gyroid | ZERO suportes em todas as 7 pecas!</text>
+    <text x="18" y="204" fill="#fbbf24" font-size="11.5">Fixadores (28 M3 + 16 porcas cativas): 4x M3x6+arruela (CYD), 8x M3x8, 12x M3x12, 4x M3x14 + 4x pes O12mm + 500g lastro</text>
+    <text x="18" y="224" fill="#34d399" font-size="11.5">Optica OV2640 VGA (640x480) @ d=175mm: FOV 181x136mm (3.53 px/mm) | QR 20mm=3.36, 25mm=4.21, 30mm=5.05 px/mod | Cone 45 deg O10-&gt;18mm</text>
+    <text x="18" y="244" fill="#38bdf8" font-size="11.5">Impressao FDM: PETG/PLA escuro fosco na base | Camada 0.20 mm | 3 perimetros | 20% Gyroid | 0% suportes em 6/7 pecas (tree interno na Peca 02)</text>
   </g>
 </svg>
 """

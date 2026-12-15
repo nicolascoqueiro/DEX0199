@@ -1,48 +1,65 @@
 # Hardware, Fiação Segura, Energia e Estrutura 3D Validada (v2.0)
 
-Este documento descreve a **versão v2.0 (enxuta, de baixo custo e validada computacionalmente)** do totem DEX0199, projetada para utilizar **exatamente as peças disponíveis no laboratório da UnB** (sem placa PCB customizada) e ser replicável nas **15 escolas públicas do DF + UnB** antes do início das aulas.
+Este documento consolida as especificações elétricas, lista de materiais (BOM), pinagem, orçamento de corrente e validação mecânica 3D da **revisão v2.0** do totem **DEX0199**, projetada para construção sem PCB customizada utilizando as **4 placas embarcadas do projeto** e o aproveitamento máximo dos componentes e ferramentas existentes nas **3 caixas do Kit Básico de Robótica GE1 de uma escola** ([database/seeds/kit_ge1.sql](../../database/seeds/kit_ge1.sql)).
 
 > [!TIP]
-> **Novo em eletrônica ou quer o passo a passo ilustrado completo?**  
-> Consulte o **[Guia Completo de Montagem Física Ilustrado (Nível Iniciante)](GUIA_MONTAGEM_FISICA.md)** — com 11 imagens técnicas e renders 3D reais, mapa de todos os pontos de solda, pinagem placa-a-placa, passagem de fios, mapa dos 28 parafusos M3 e orçamento completo.
+> **Manual ilustrado de montagem passo a passo:**  
+> Consulte o **[Guia Técnico de Montagem Física (16 Pranchas e Cortes 3D Reais)](GUIA_MONTAGEM_FISICA.md)** — contendo vistas isométricas e cortes geométricos reais (A-A, B-B e C-C), identificação de polaridade, mapa dos 6 pontos de solda (`S1` a `S6`), cabeamento por subsistema, auditoria dos 28 parafusos M3 e 4 testes obrigatórios no multímetro `DT830B`.
 
 > [!CAUTION]
-> **LEIA ANTES DE ENERGIZAR QUALQUER PLACA (2 REGRAS OBRIGATÓRIAS DE SEGURANÇA):**
-> 1. **Módulo RTC `DS3231 ZS-042`:** **REMOVA FISICAMENTE o resistor `R4` (200 Ω) ou o diodo `1N4148`** da plaquinha do DS3231 antes de encaixar uma pilha `CR2032` não-recarregável! Mesmo alimentado em 3,3 V, esse circuito aplica ~2,85 V contínuos sobre a pilha de lítio primária (risco de vazamento/ruptura). Confirme **`0,00 V`** nos contatos do suporte vazio com o multímetro.
-> 2. **Módulo `PN532 V3 Red` alimentado em 5 V:** antes de ligar `SDA`/`SCL` na CYD, energize o PN532 sozinho em `5 V` e meça com multímetro `SDA → GND` e `SCL → GND`. Confirme **`≤ 3,4 V`** (padrão do Elechouse V3, cujo LDO interno regula 3,3 V). Se o seu lote específico de clone apresentar `> 3,5 V` nos pinos I2C, use um mini módulo regulador `AMS1117-3.3` externo (R\$ 3) para alimentar o PN532 em `3,3 V` — **nunca** alimente o PN532 pelo pino `3V3` da CYD (sobrecarrega o LDO interno da CYD).
+> **Duas verificações obrigatórias de segurança elétrica antes de energizar qualquer placa:**
+> 1. **Módulo RTC `DS3231 ZS-042`:** remova fisicamente o resistor SMD **`R4` (`200 Ω`, marcado `201`)** ou o diodo `D1` (`1N4148`) antes de inserir uma pilha primária **`CR2032`**. Sem essa modificação, o circuito aplica aproximadamente `2,85 V` contínuos sobre a célula não recarregável, com risco de aquecimento e vazamento. Confirme **`0,00 V`** nos contatos do suporte vazio com o multímetro `DT830B`.
+> 2. **Módulo `PN532 V3 Red` alimentado em `5 V`:** com a CYD desconectada, energize o `PN532` isoladamente em `5 V` (chaves DIP `SEL0=1`, `SEL1=0`) e meça `SDA -> GND` e `SCL -> GND` em `DCV 20`. A conexão direta à CYD só é aprovada se ambas as linhas medirem **`<= 3,40 V`** (regulador `3,3 V` interno). Caso o lote meça `> 3,50 V`, interponha um módulo regulador externo `AMS1117-3.3`. Nunca alimente o `PN532` pelo pino `3V3` da CYD (os pulsos de RF de `120 mA` sobrecarregam o LDO interno da placa).
 
 ---
 
-## 1. Lista Completa de Materiais (BOM Enxuta — Peças Lab UnB + Essenciais)
+## 1. Lista Completa de Materiais (BOM Integrada ao Kit GE1 de Uma Escola)
 
-### Eletrônica Principal (Peças já disponíveis no Lab UnB)
-| Componente | Qtd | Função na v2.0 | Observação Técnica |
+### 1.1 Eletrônica Principal do Projeto (4 Módulos)
+
+| Componente | Qtd | Função na v2.0 | Especificação Técnica |
 | :--- | :---: | :--- | :--- |
-| **ESP32-2432S028R (CYD)** | 1 | Terminal Kiosk Touch 2.8" + Wi-Fi + LittleFS + Áudio + RGB | PCB `86×50 mm`, furos `78×42 mm`, `#define USE_HSPI_PORT` obrigatório |
-| **ESP32-S3-CAM (OV2640)** | 1 | Estação Óptica QR (`VGA 640×480` + `quirc float32`, Wi-Fi OFF) | Compatível com Freenove WROOM-CAM (`57×28 mm`), N16R8, S3-EYE e XIAO |
-| **Leitor NFC PN532 V3 (vermelho)** | 1 | Leitura de crachás de professores/monitores e tags | Chaves DIP em modo **I2C**: `SEL0 = 1 (ON)`, `SEL1 = 0 (OFF)` |
-| **Módulo RTC DS3231 (ZS-042)** + pilha `CR2032` | 1 | Relógio offline de precisão (montado dentro do painel, cabo `< 4 cm`) | **Remover resistor `R4` (200 Ω) antes de colocar a `CR2032`!** |
+| **ESP32-2432S028R (CYD 2.8")** | 1 | Terminal Kiosk Touch 2.8" + Wi-Fi + LittleFS + Áudio + RGB | PCB `86×50 mm`, furos `78×42 mm`, `#define USE_HSPI_PORT` obrigatório em `User_Setup.h`. |
+| **ESP32-S3-CAM (OV2640)** | 1 | Estação Óptica QR (`VGA 640×480` + `quirc float32`, Wi-Fi OFF) | Compatível com Freenove WROOM-CAM (`57×28 mm`), N16R8, S3-EYE e Seeed XIAO Sense. |
+| **Leitor NFC PN532 V3 Red** | 1 | Leitura de crachás de docentes/monitores e etiquetas NFC | Chaves DIP em modo **I2C (`0x24`)**: `SEL0 = 1 (ON)`, `SEL1 = 0 (OFF)`. |
+| **Módulo RTC DS3231 (ZS-042)** + pilha `CR2032` | 1 | Relógio offline de alta precisão (cabo I2C `< 4 cm`) | Remoção obrigatória de `R4` (`200 Ω`) e confirmação de `0,00 V` antes de inserir a `CR2032`. |
 
-### Itens Essenciais de Baixo Custo (Segurança, Fiação, Áudio e Estabilidade)
+### 1.2 Itens Aproveitados das 3 Caixas do Kit GE1 da Escola (Custo Adicional R\$ 0,00)
+
+| Caixa no Kit GE1 | Código (`kit_ge1.sql`) | Componente / Instrumento | Qtd | Aplicação no Totem DEX0199 v2.0 |
+| :--- | :--- | :--- | :---: | :--- |
+| **Caixa 1** | `ge1-cap-470u` | Capacitor eletrolítico `470 µF / 25 V` | 2 | 1× na placa de proteção `5 V` (Base) + 1× no filtro local da ESP32-S3 (Cabeçote). |
+| **Caixa 1** | `ge1-cap-100n` | Capacitor cerâmico `100 nF (104) / 50 V` | 2 | 1× em paralelo na placa de proteção `5 V` + 1× no filtro local da ESP32-S3. |
+| **Caixa 1** | `ge1-led-br` | LED branco `5 mm` alto brilho | 2 | Iluminação oblíqua a 45° no cabeçote S3 (cúpula lixada com grão `400–600` para difusão). |
+| **Caixa 1** | `ge1-bc547` | Transistor NPN `BC547` (`TO-92`) | 1 | Chaveador *low-side* em `+5V_SYS` comandado por `S3 GPIO 2` (iluminação intensa consumindo apenas `2,6 mA` do GPIO). |
+| **Caixa 1** | `ge1-r-220` | Resistor `220 Ω 0,25 W` | 2 | Limitadores de corrente dos 2 LEDs em `5 V` (`9,1 mA/LED`; alternativa: `150 Ω` da Caixa 2 para `13,3 mA/LED`). |
+| **Caixa 1** | `ge1-buzzer-pass` | Buzzer passivo `5 V` | 1 | Saída de áudio primária em `CYD SPK / GPIO 26` em série com `100 Ω` da Caixa 2 (substitui alto-falante externo). |
+| **Caixa 2** | `tipo-resistores` | Sortimento resistores `0,25 W 1%` | 2–4 | `1× 1 kΩ` (base `BC547`), `1× 100 Ω` (série buzzer passivo) e opcional `2× 150 Ω` (LEDs). |
+| **Caixa 3** | `tipo-multimetro` / `ge1-alicate-esd` / `ge1-velcro` / `ge1-nfc-ntag` | Multímetro `DT830B`, alicates/pinças ESD, protoboard de bancada, velcro e etiquetas NFC NTAG | 1 conj. | Validações pré-energização, preparo de bancada, amarração do mastro e teste imediato do `PN532`. |
+
+> **Itens do Kit GE1 não recomendados para o barramento `5 V`:** o regulador linear `L7805CV` (Caixa 1), a bateria `9 V` e o conjunto `4×AA` NiMH (Caixa 3) sofrem queda de tensão (*brownout*) ou dissipação térmica excessiva (`~2 W` no `7805` sob pico de `650 mA`). Utilize exclusivamente a fonte certificada `5 V / 3 A` USB-C abaixo.
+
+### 1.3 Insumos Externos Complementares (Mínimo Necessário por Unidade)
+
 | Componente | Qtd | Função | Estimativa |
 | :--- | :---: | :--- | :---: |
-| **Fonte 5 V / 3 A certificada INMETRO** (USB-C) | 1 | Alimentação principal estável (elimina Jack P4 12 V acidental e brownout) | ~R\$ 30 |
-| **Conector USB-C fêmea de painel** (com `Rd = 5,1 kΩ` em CC1/CC2) | 1 | Entrada 5 V segura na traseira da base com labirinto prensa-cabo | ~R\$ 6 |
-| **Polyfuse PTC 2,0 A** + **Diodo TVS `SMBJ5.0A`** + **2× Cap `470 µF / 10–16 V` + 2× `100 nF`** | 1 kit | Proteção contra curto, sobretensão, inversão de polaridade e picos TX (em plaquinha perfurada 3×3 cm ou borne) | ~R\$ 12 |
-| *(Opcional)* **Módulo Mini-UPS 5 V / 2 A pronto** (1× célula 18650 protegida) | 0–1 | Substitui o antigo circuito problemático `4×AA + MP1584EN + 2×SS34` (mantém 5,0 V reais sem brownout; se omitido, o sistema é 100% offline-first na flash e reinicia em 2 s) | ~R\$ 30 |
-| **Cabos JST 1.25 mm 4-pinos (MX1.25 / PicoBlade)** | 3 | Conexões firmes nos conectores `CN1`, `P3` e `P1` da CYD (substituindo jumpers frouxos) | ~R\$ 10 |
-| **Mini Alto-Falante `8 Ω / 0,5 W` (`Ø20–24 mm`) + plug JST `SPK`** | 1 | Feedback sonoro nativo via amplificador `SC8002B` (`GPIO 26`) da CYD (acessibilidade + confirmação rápida) | ~R\$ 6 |
-| **2× LEDs brancos neutros `5 mm` (4000K difusos) + 2× resistores `150 Ω`** | 1 par | Iluminação oblíqua a 45° no cabeçote S3 (elimina sombra e reflexo em etiquetas) | ~R\$ 3 |
-| **Fio flexível `22 AWG`** (5 V/GND) + **abraçadeiras nylon `2,5 mm`** | 1 m | Chicote interno nas trilhas do mastro e painel (par trançado para alimentação da S3) | ~R\$ 5 |
-| **Parafusos `M3 × 10 mm` (20×), `M3 × 12 mm` (8×) e Porcas Sextavadas `M3` (20×)** | 1 kit | Fixação 100% em alojamentos de porcas M3 cativas (dispensa insertos de latão!) | ~R\$ 10 |
-| **4× Pés de silicone antiderrapante (`Ø12 mm`) + lastro interno `~500 g`** (arruelas/porcas/barra de aço) | 1 kit | Garante força de deslizamento `7,79 N` e tombamento `> 5,0 N` na bancada escolar | ~R\$ 10 |
-| **Etiquetas BOPP/Poliéster fosco** (`25×25 mm` ou `30×30 mm`) + **tags NFC anti-metal** (p/ ferramentas metálicas) | — | Durabilidade escolar (gerador de folhas de etiquetas integrado no Painel Web!) | — |
+| **Fonte `5 V / 3 A` certificada INMETRO** (USB-C) | 1 | Alimentação principal regulada (elimina risco de fonte `12 V` em conector P4 e previne *brownout*). | ~R\$ 30 |
+| **Conector USB-C fêmea de painel** (`Rd = 5,1 kΩ` em `CC1`/`CC2`) | 1 | Entrada `5 V` na traseira da Base 01 acoplada ao labirinto prensa-cabo em S. | ~R\$ 6 |
+| **Polyfuse `PTC 2,0 A` + Diodo TVS `SMBJ5.0A` + placa perfurada `3×3 cm`** | 1 kit | Proteção contra curto-circuito, sobretensão e transientes (combinada aos capacitores da Caixa 1). | ~R\$ 8 |
+| **Pilha primária `CR2032` (`3,0 V`)** | 1 | Backup do relógio `DS3231` (autonomia típica de 3 a 5 anos após remoção de `R4`). | ~R\$ 4 |
+| **Cabos JST `1.25 mm` (`MX1.25`)**: `3×` 4 vias + `1×` 2 vias | 4 | Conexões firmes em `P1`, `CN1`, `P3` e `SPK` da CYD (substitui jumpers frouxos dentro do gabinete). | ~R\$ 12 |
+| **Fios flexíveis (`22 AWG` força, `24–26 AWG` sinal) + termo-retrátil + VHB** | 1 kit | Chicote colorido padronizado no painel, base e mastro (par trançado `22 AWG` para a S3). | ~R\$ 12 |
+| **Fixadores M3 (28 parafusos + 16 porcas cativas):** `4× M3×6 mm` + `4× arruela M3`, `8× M3×8 mm`, `12× M3×12 mm`, `4× M3×14 mm`, `16× porca M3` | 1 kit | Montagem 100% em porcas M3 cativas e furos cegos respeitando o limite de `5,3 mm` da CYD. | ~R\$ 12 |
+| **4× Pés de silicone (`Ø12 mm`) + lastro metálico `~500 g` isolado** | 1 kit | Estabilidade mecânica na bancada: força de deslizamento `7,79 N` e tombamento no painel `5,05 N`. | ~R\$ 10 |
+| **Filamento PETG/PLA (`~292 g`)** | 1 un. | Impressão FDM das 7 peças estruturais (cor escura fosca recomendada na Base 01). | ~R\$ 25 |
+| *(Opcional)* **Mini Alto-Falante `8 Ω / 0,5 W` (`Ø24 mm`)** | 0–1 | Alternativa ao buzzer passivo da Caixa 1 com encaixe direto no anel `Ø24,6 mm` da Tampa 06. | ~R\$ 6 |
+| *(Opcional)* **Módulo Mini-UPS `5 V / 2 A` pronto** (célula 18650 protegida) | 0–1 | Instalável na Baia Traseira entre o TVS e os 3 ramos de saída; dispensável graças ao modo offline-first em flash. | ~R\$ 30 |
 
 ---
 
-## 2. Mapa Completo de Fiação e Trilhas (Aproveitando Todas as Entradas da CYD e da S3)
+## 2. Arquitetura Elétrica e Mapa de Conexões Pino-a-Pino
 
-### 2.1 Arquitetura Elétrica e de Sinais (Zero Custom PCB)
+### 2.1 Topologia Elétrica e de Sinais (Sem PCB Customizada)
 
 ```
   [Fonte USB-C 5V/3A INMETRO]
@@ -51,105 +68,103 @@ Este documento descreve a **versão v2.0 (enxuta, de baixo custo e validada comp
                                                                                   │
                          ┌────────────────────────────── +5V_SYS ─────────────────┴──────────────────────────┐
                          │                                  │                                                │
-                 [Cap 470µF+100nF]                  [Par 22AWG + Cap 470µF+100nF na S3]             [PN532 V3 Red]
+               [470µF + 100nF Cx 1]             [Par 22AWG + 470µF/100nF Cx 1]                       [PN532 V3 Red]
                          │                                  │                                        VCC ← +5V_SYS*
                          ▼                                  ▼                                        GND ← GND
                  CYD P1 (VIN / GND)               ESP32-S3-CAM (5V / GND)
-                 ├─ CN1 (3V3, IO27, IO22, GND) ──► DS3231 ZS-042 (SEM R4!) + PN532 (SDA/SCL)
+                 ├─ CN1 (3V3, IO27, IO22, GND) ──► DS3231 ZS-042 (SEM R4) + PN532 (SDA/SCL)
                  ├─ P3  (IO35 RX2, GND)        ◄── 1 fio UART (115200 bps) ◄── ESP32-S3 TX (GPIO 1 / XIAO IO43)
-                 ├─ SPK (IO26 amp SC8002B)     ──► Mini Alto-Falante 8Ω (Ø24 mm na tampa do painel)
+                 ├─ SPK (IO26 amp SC8002B)     ──► Buzzer Passivo Cx 1 + 100Ω Cx 2 (ou Speaker 8Ω Ø24 mm)
                  ├─ Onboard RGB (IO4/16/17)    ──► Status visual automático (Verde/Vermelho/Azul/Âmbar)
                  ├─ Onboard BL  (IO21 PWM)     ──► Dimmer automático 25% em 60 s (reduz calor do AMS1117)
                  └─ Onboard BOOT (IO0)         ──► Segurar 3 s = Portal Cativo DEX0199-SETUP (NVS)
                                                    ESP32-S3:
                                                    ├─ GPIO 0 (BOOT) ──► Segurar 3 s = SoftAP Calibração 5 min
-                                                   ├─ GPIO 2        ──► 2× LEDs Difusos 45° (com res. 150Ω)
+                                                   ├─ GPIO 2        ──► 1 kΩ (Cx 2) -> Base BC547 (Cx 1) -> 2× LEDs 5mm em +5V_SYS
                                                    └─ GPIO 48 / 21  ──► LED Status onboard por modelo
 ```
-*\*Verifique com multímetro `SDA/SCL ≤ 3,4 V` no PN532 antes de ligar na CYD. Nunca ligue o cabo USB do PC com a fonte externa conectada (desplugue a fonte 5 V antes de gravar firmware via USB).*
 
-### 2.2 Tabela Exata de Conexões Pino-a-Pino
+*\*Confirmar `SDA/SCL <= 3,40 V` no PN532 isolado antes da ligação à CYD. Desconectar obrigatoriamente a fonte `5 V` antes de plugar o cabo USB do computador para gravação.*
 
-#### A. Barramento I2C (`CYD CN1` → `DS3231` + `PN532`, 50 kHz, cabo `< 7 cm`)
-| Pino CYD (`CN1` JST 1.25 mm) | DS3231 (`ZS-042`, **sem `R4`!**) | PN532 V3 Red (DIP `1`/`0`) | Observação |
+### 2.2 Tabelas de Pinagem
+
+#### A. Barramento I2C (`CYD CN1` -> `DS3231` + `PN532`, `50 kHz`, comprimento `< 7 cm`)
+
+| Pino CYD (`CN1` JST 1.25 mm) | DS3231 (`ZS-042`, sem `R4`) | PN532 V3 Red (DIP `1`/`0`) | Observação |
 | :--- | :--- | :--- | :--- |
-| `3V3` | `VCC` (~4 mA) | **NÃO LIGAR AQUI** | Mantém pull-ups `4,7 kΩ` do DS3231 em 3,3 V sem aquecer o `AMS1117` da CYD |
-| `GND` | `GND` | `GND` | Referência comum |
-| `IO27` | `SDA` | `SDA / TXD` | Dados I2C (`TwoWire(1)` com bus recovery de 9 pulsos SCL) |
-| `IO22` | `SCL` | `SCL / RXD` | Clock I2C `50 kHz` (`setTimeOut(50)`) |
-| *Trilho `+5V_SYS`* | — | `VCC` | Alimenta o LDO 3,3 V interno do PN532 com folga total → alcance máximo NFC |
+| `3V3` | `VCC` (`~4 mA`) | **Não conectar** | Mantém *pull-ups* de `4,7 kΩ` do DS3231 em `3,3 V` sem sobrecarregar o regulador `AMS1117` da CYD. |
+| `GND` | `GND` | `GND` | Referência comum. |
+| `IO27` | `SDA` | `SDA / TXD` | Dados I2C (`TwoWire(1)` com recuperação automática de 9 pulsos em SCL). |
+| `IO22` | `SCL` | `SCL / RXD` | Clock I2C `50 kHz` (`setTimeOut(50)`). |
+| *Trilho `+5V_SYS`* | — | `VCC` | Alimenta o LDO `3,3 V` interno do PN532 a partir da Base (alcance máximo de RF). |
 
-> **Atenção ao conector `CN1` da CYD:** confirme visualmente a serigrafia (`GND / IO22 / IO27 / 3V3`) e valide `3V3` e `GND` com multímetro antes de plugar, pois a ordem dos fios em cabos JST 1.25 mm prontos varia entre fornecedores.
+#### B. Link Serial 1-Fio (`ESP32-S3` -> `CYD P3`, `115200 bps 8N1`)
 
-#### B. Link Serial 1-Fio (`ESP32-S3` → `CYD P3`, 115200 bps 8N1)
 | Origem (`ESP32-S3-CAM`) | Destino (`CYD P3` JST 1.25 mm) | Função |
 | :--- | :--- | :--- |
-| `GPIO 1` (Freenove / N16R8 / EYE / CAM-LCD) ou `GPIO 43` (XIAO) | `IO35` (`Serial2 RX` — input-only) | Transmite `$QR,<seq>,<cod>*<XOR>\n` e `$HB,<ok>,<fr>,<T>*<XOR>\n` |
-| `GND` | `GND` | Referência comum (segue junto no chicote do mastro) |
+| `GPIO 1` (Freenove / N16R8 / EYE / CAM-LCD) ou `GPIO 43` (XIAO) | `IO35` (`Serial2 RX`, *input-only*) | Transmite frames `$QR,<seq>,<cod>*<XOR>\n` e `$HB,<ok>,<fr>,<T>*<XOR>\n`. |
+| `GND` | `GND` | Referência comum acompanhando o chicote do mastro. |
 
-#### C. Entradas e Saídas Nativas Aproveitadas nas Duas Placas
-| Placa | Pino / Conector | Recurso Utilizado | Benefício |
+#### C. Driver de Iluminação 45° (`ESP32-S3 GPIO 2`, 100% Kit GE1)
+
+| Ponto do Circuito | Componente (Kit GE1) | Ligação | Corrente Nominal |
 | :--- | :--- | :--- | :--- |
-| **CYD** | `HSPI` (`IO12/13/14/15`, `DC=2`, `BL=21`) | Display TFT 2.8" (`#define USE_HSPI_PORT`) + PWM backlight | Elimina conflito `VSPI` com touch e reduz calor em idle |
-| **CYD** | `VSPI` (`CLK=25, MISO=39, MOSI=32, CS=33`) | Touch XPT2046 **sem IRQ `GPIO 36`** (polling + mediana + filtro `Z`) | Elimina toques fantasma da Errata ESP32 §3.11 |
-| **CYD** | `SPK` (`IO26`, amp `SC8002B`) | Mini alto-falante `8 Ω` | Bips OK / Erro / Alerta (acessibilidade + agilidade) |
-| **CYD** | `IO4 / IO16 / IO17` | LED RGB onboard (ativo-LOW) | Indicação visual instantânea à distância |
-| **CYD** | `IO0` (`BOOT`) | Botão físico de serviço | Segurar 3 s abre Portal Cativo `DEX0199-SETUP` |
-| **S3** | `IO0` (`BOOT`) | Botão de calibração | Segurar 3 s abre SoftAP isolado `DEX-CAM-CAL` por 5 min |
-| **S3** | `IO2` | 2× LEDs brancos 5 mm difusos a 45° | Iluminação uniforme anti-glare sobre o berço QR |
-| **S3** | `IO48` (WS2812 Freenove/EYE) / `IO21` (XIAO) | LED status onboard | Confirma leitura QR sem depender da rede |
+| Comando base | Resistor `1 kΩ` (Caixa 2) | `S3 GPIO 2` -> Base (`Pino 2`) do `BC547` | `2,6 mA` no GPIO 2 |
+| Chaveamento *low-side* | Transistor `BC547` (Caixa 1) | Coletor (`Pino 1`) nos cátodos (`-`) dos LEDs; Emissor (`Pino 3`) no `GND` | `Ic = 18,2 mA` (ou `26,6 mA`) |
+| Ramo óptico (2× paralelo) | `2× LED 5 mm` + `2× 220 Ω` (Cx 1) ou `150 Ω` (Cx 2) | `+5V_SYS` -> Resistor -> Ânodo (`+`) LED -> Cátodo (`-`) -> Coletor `BC547` | `9,1 mA/LED` (`220 Ω`) ou `13,3 mA/LED` (`150 Ω`) |
 
-### 2.3 Orçamento Real de Corrente (v2.0 com Wi-Fi da S3 Desligado)
-- **CYD** (ESP32 + TFT c/ PWM + Touch + DS3231): `~160 mA` médio (`~350 mA` pico Wi-Fi TX)
-- **PN532 V3 Red** (polling a cada `150 ms` no trilho 5 V): `~35 mA` médio (`~120 mA` pulso RF)
-- **ESP32-S3-CAM** (OV2640 VGA + `quirc float32` + idle throttle, **Wi-Fi OFF** + 2× LEDs 20 mA): `~155 mA` médio (`~220 mA` pico)
-- **Total do Totem:** **`~350 mA` contínuos (~1,75 W) | `~650 mA` de pico** — folga >4× na fonte `5 V / 3 A` INMETRO!
+### 2.3 Orçamento Real de Corrente (Wi-Fi da S3 Desligado)
+
+- **CYD** (ESP32 + TFT com dimmer PWM + Touch + DS3231): `~160 mA` médios (`~350 mA` pico em transmissão Wi-Fi)
+- **PN532 V3 Red** (polling a cada `150 ms` no trilho `+5V_SYS`): `~35 mA` médios (`~120 mA` pulso RF)
+- **ESP32-S3-CAM** (OV2640 VGA + `quirc float32` + *idle throttle*, Wi-Fi OFF + driver `BC547` 2× LEDs): `~155 mA` médios (`~220 mA` pico)
+- **Consumo total do totem:** **`~350 mA` contínuos (`~1,75 W`) | `~650 mA` de pico** — operando com margem superior a 4× na fonte `5 V / 3 A` INMETRO.
 
 ---
 
-## 3. Estrutura 3D Simplificada v2.0 (100% Validada Antes da Impressão)
+## 3. Estrutura 3D Simplificada v2.0 (Validada Computacionalmente)
 
 ![Desenho Técnico 3D v2.0](img/desenho_tecnico_3d.svg)
 
-A estrutura v2.0 foi completamente redesenhada para eliminar **todas** as 21 falhas da v0.1, sendo **mais barata (~291 g de filamento total)**, **mais fácil de montar (porcas M3 cativas comuns, sem insertos)**, **0% suportes** e compatível com qualquer impressora de mesa **`≥ 180 × 180 mm`** (Bambu A1 Mini, Ender 3, Prusa, etc.).
+A estrutura v2.0 foi projetada em **7 peças planas** compatíveis com mesas **`>= 180 × 180 mm`**, massa estrutural de **`~292 g`** (PETG/PLA), fixação integral por **porcas M3 cativas** e **0% suportes** em 6 das 7 peças.
 
 ### Arquivos em [hardware/3d/](../../hardware/3d/)
-- **Fonte Única de Dimensões:** [dimensoes_v2.py](../../hardware/3d/dimensoes_v2.py)
-- **Kernel Manifold Puro (Python stdlib):** [cad_kernel.py](../../hardware/3d/cad_kernel.py)
-- **Gerador de STLs + SVG:** [gerar_stl.py](../../hardware/3d/gerar_stl.py)
-- **Espelho OpenSCAD 1:1:** [totem_dex0199.scad](../../hardware/3d/totem_dex0199.scad) (18/18 parâmetros sincronizados com `0,000 mm` de divergência)
-- **Auditoria Pré-Impressão:** [validar_3d.py](../../hardware/3d/validar_3d.py)
+
+- **Fonte única de parâmetros dimensionais:** [dimensoes_v2.py](../../hardware/3d/dimensoes_v2.py)
+- **Kernel manifold em Python stdlib:** [cad_kernel.py](../../hardware/3d/cad_kernel.py)
+- **Gerador de malhas STL e desenho SVG:** [gerar_stl.py](../../hardware/3d/gerar_stl.py)
+- **Espelho paramétrico OpenSCAD 1:1:** [totem_dex0199.scad](../../hardware/3d/totem_dex0199.scad) (`18/18` parâmetros sincronizados com `0,000 mm` de divergência)
+- **Validador pré-impressão:** [validar_3d.py](../../hardware/3d/validar_3d.py)
 
 ### Tabela de Impressão das 7 Peças (`hardware/3d/stl/`)
 
-| Arquivo STL | Peça | Orientação na Mesa | Dimensões na Mesa (mm) | Massa PLA est. |
+| Arquivo STL | Peça | Orientação na Mesa | Dimensões na Mesa (mm) | Massa est. |
 | :--- | :--- | :--- | :---: | :---: |
-| [01_base_e_berco_qr.stl](../../hardware/3d/stl/01_base_e_berco_qr.stl) | Base + Berço QR aberto + Baias | **Invertida** (`Z=28`, 0% suportes) | `160,0 × 166,0 × 25,0` | ~73,1 g |
-| [02_painel_frontal_cyd_nfc.stl](../../hardware/3d/stl/02_painel_frontal_cyd_nfc.stl) | Painel 35° (CYD + PN532 + DS3231) | **Face frontal 35° para baixo** (**suporte tree interno** sob berço DS3231/torres) | `160,0 × 76,8 × 44,2` | ~36,9 g |
-| [03_braco_camera_s3.stl](../../hardware/3d/stl/03_braco_camera_s3.stl) | Braço traseiro-esquerdo + Cabeça S3 | **Deitado de lado** (`X=0` plano, 0% suportes) | `161,0 × 170,0 × 94,0` | ~90,6 g |
-| [04_pedestal_mastro.stl](../../hardware/3d/stl/04_pedestal_mastro.stl) | Pedestal do mastro (`32 mm` c/ duto) | **Em pé** (`Z=28`, 0% suportes) | `42,0 × 42,0 × 32,0` | ~25,7 g |
-| [05_tampa_inferior.stl](../../hardware/3d/stl/05_tampa_inferior.stl) | Tampa inferior (pés silicone + orelhas) | **Invertida** (`Z=3`, 0% suportes) | `177,0 × 166,0 × 3,0` | ~44,5 g |
-| [06_tampa_painel.stl](../../hardware/3d/stl/06_tampa_painel.stl) | Tampa traseira fechada + retentor NFC + grade SPK | **Costas planas** (`Y=123`, 0% suportes) | `160,0 × 56,0 × 31,0` | ~15,8 g |
-| [07_tampa_s3.stl](../../hardware/3d/stl/07_tampa_s3.stl) | Tampa superior do cabeçote S3 (venezianas) | **Plana** (`Z=233`, 0% suportes) | `72,0 × 56,0 × 3,0` | ~5,1 g |
-| [totem_completo_montado.stl](../../hardware/3d/stl/totem_completo_montado.stl) | Referência visual montada (**não imprimir**) | Apenas visualização | `177,0 × 166,0 × 233,1` | **~291,6 g** |
-
-### Parâmetros Recomendados no Fatiador (PrusaSlicer / OrcaSlicer / Bambu Studio / Cura)
-- **Material recomendado:** **PETG** (ou **PETG-V0 / ABS-FR** retardante a chama para implantação definitiva nas 15 escolas do DF; evite PLA comum na cabeça da câmera em salas muito quentes). Cor **preta ou cinza-escuro fosco** na base para máximo contraste do QR Code.
-- **Camada:** `0,20 mm` · **Perímetros:** `3` · **Preenchimento:** `20%` Gyroid · **Suportes:** **0% nas peças 01, 03, 04, 05, 06 e 07**; habilitar **suporte tree (somente na mesa)** apenas na Peça `02_painel_frontal_cyd_nfc.stl`.
+| [01_base_e_berco_qr.stl](../../hardware/3d/stl/01_base_e_berco_qr.stl) | Base + Berço QR aberto + Baias | Invertida (`Z = 28`, 0% suportes) | `160,0 × 166,0 × 25,0` | ~73,1 g |
+| [02_painel_frontal_cyd_nfc.stl](../../hardware/3d/stl/02_painel_frontal_cyd_nfc.stl) | Painel 35° (CYD + PN532 + DS3231) | Face frontal 35° para baixo (suporte *tree* interno) | `160,0 × 76,8 × 44,2` | ~36,9 g |
+| [03_braco_camera_s3.stl](../../hardware/3d/stl/03_braco_camera_s3.stl) | Braço traseiro-esquerdo + Cabeçote S3 | Deitado em `X = 0` (0% suportes) | `161,0 × 170,0 × 94,0` | ~90,6 g |
+| [04_pedestal_mastro.stl](../../hardware/3d/stl/04_pedestal_mastro.stl) | Pedestal do mastro (`32 mm` c/ duto) | Em pé (`Z = 28`, 0% suportes) | `42,0 × 42,0 × 32,0` | ~25,7 g |
+| [05_tampa_inferior.stl](../../hardware/3d/stl/05_tampa_inferior.stl) | Tampa inferior (pés silicone + orelhas) | Invertida (`Z = 3`, 0% suportes) | `177,0 × 166,0 × 3,0` | ~44,5 g |
+| [06_tampa_painel.stl](../../hardware/3d/stl/06_tampa_painel.stl) | Tampa traseira + retentor NFC + áudio | Costas planas (`Y = 123`, 0% suportes) | `160,0 × 56,0 × 31,0` | ~15,8 g |
+| [07_tampa_s3.stl](../../hardware/3d/stl/07_tampa_s3.stl) | Tampa superior do cabeçote S3 (venezianas) | Plana (`Z = 233`, 0% suportes) | `72,0 × 56,0 × 3,0` | ~5,1 g |
+| [totem_completo_montado.stl](../../hardware/3d/stl/totem_completo_montado.stl) | Referência visual montada (**não imprimir**) | Visualização apenas | `177,0 × 166,0 × 233,1` | **~291,6 g** |
 
 ### Resumo do Laudo Computacional (`python -B hardware/3d/validar_3d.py`)
-- **Topologia:** `0` arestas abertas, `0` arestas non-manifold, `1` shell conexo por peça, `0` triângulos degenerados.
-- **Colisões 3D:** `0` colisões nos 21 pares de peças; base do painel perfeitamente plana em `Z = 28,000 mm`.
-- **Alinhamento mecânico:** todos os **24 furos M3** acoplados com erro `0,000 mm`; dutos de cabos Base → Pedestal → Mastro → S3 e Base ↔ Painel verificados 100% desobstruídos por *ray-casting 3D*.
-- **Encaixes Lab UnB:** CYD com furos `78×42 mm`, janela assimétrica `+5,3 mm` e acesso USB/SD/RST livre; PN532 com parede lisa de `1,200 mm` e *keep-out* metálico `≥ 22,55 mm` livre para crachá CR80; DS3231 interno no painel com cabo I2C de `3,23 cm`; S3 com cavidade `66×38×26 mm`, colar óptico `8,4×8,4 mm` e cone anti-vinhetamento `45°`.
-- **Óptica (`OV2640 VGA 640×480 @ d = 175 mm`):** `FOV = 181 × 136 mm` (`3,53 px/mm`), lendo QRs de `20 mm` (`3,36 px/mód`), `25 mm` (`4,21 px/mód`) e `30 mm` (`5,05 px/mód`) com profundidade de campo cobrindo itens de `0` a `50,3 mm` de altura.
-- **Estabilidade (com lastro `500 g` + pés de silicone):** massa total `934 g`, força de deslizamento `7,79 N` e força de tombamento no topo do painel (`Z = 84 mm`) `5,05 N` (no cabeçote S3 `Z = 233 mm`: `~1,82 N`; toque na tela `Z = 56 mm`: `14,37 N`).
+
+- **Topologia:** `0` arestas abertas, `0` arestas não-manifold, `1` shell conexo por peça e `0` triângulos degenerados.
+- **Colisões 3D:** `0` colisões nos 21 pares de peças; base do painel coplanar em `Z = 28,000 mm`.
+- **Alinhamento mecânico:** todos os furos M3 acoplados com erro `0,000 mm`; dutos Base -> Pedestal -> Mastro -> S3 e Base <-> Painel validados 100% desobstruídos por *ray-casting 3D*.
+- **Restrição dimensional dos furos cegos da CYD:** profundidade útil de `5,3 mm` (furo cego `3,7 mm` + PCB `1,6 mm`), exigindo `4× M3×6 mm + arruela M3` (ou `M3×5 mm`).
+- **Óptica (`OV2640 VGA 640×480 @ d = 175,0 mm`):** `FOV = 181,2 × 135,9 mm` (`3,53 px/mm`), decodificando etiquetas QR de `20 mm` (`3,36 px/mód`), `25 mm` (`4,21 px/mód`) e `30 mm` (`5,05 px/mód`), com profundidade de campo para itens de `0` a `50,3 mm` de altura.
+- **Estabilidade estática (lastro `500 g` + pés de silicone):** massa total `935 g`, força de deslizamento `7,79 N` e força de tombamento no topo do painel (`Z = 84 mm`) de `5,05 N` (toque na tela `Z = 56 mm`: `14,37 N`).
 
 ---
 
-## 4. Passo a Passo Rápido de Montagem (15 Minutos)
+## 4. Resumo da Sequência de Montagem
 
-1. **Preparação elétrica de bancada:** remova o resistor `R4` (200 Ω) do `DS3231 ZS-042` e confirme `0,00 V` no suporte da `CR2032`; verifique `SDA/SCL ≤ 3,4 V` no `PN532` em `5 V` e coloque as chaves DIP em `1 / 0` (I2C).
-2. **Painel Frontal (`02` + `06`):** insira as porcas M3 cativas; parafuse a CYD nas 4 torres (`78×42 mm`), encaixe o PN532 no bolso direito (atrás da parede de `1,2 mm`) e o DS3231 no berço interno; conecte `CN1` (`I2C < 4 cm`), `P3` (`IO35/GND`), `P1` (`5V/GND`) e `SPK` (`IO26`); encaixe o mini alto-falante na `06_tampa_painel` e feche os 4 parafusos M3 (os dedos internos da tampa travam o PN532 automaticamente).
-3. **Mastro e Câmera (`04` + `03` + `07`):** passe o chicote de 3 fios (`5 V`, `GND`, `TX`) pelo duto do pedestal `04` e pela canaleta traseira do braço `03` (prenda com abraçadeiras nos entalhes); encaixe a lente OV2640 no colar `8,4×8,4 mm`, os 2 LEDs nos furos de `45°` e a placa ESP32-S3 na cavidade; feche `07_tampa_s3` e parafuse `03` sobre `04` e `04` sobre a base `01`.
-4. **Base e Energia (`01` + `05`):** passe os fios do painel pela passagem `20×16 mm` até a baia inferior; conecte o chicote de 5 V protegido (USB-C + PTC 2 A + TVS `SMBJ5.0A` + Cap `470 µF` / opcional Mini-UPS); coloque o lastro (`~500 g`) na baia frontal, parafuse a `05_tampa_inferior` e cole os 4 pés de silicone nos rebaixos `Ø12 mm`.
+Para instruções detalhadas, esquemas de fiação e cortes 3D ampliados, consulte [GUIA_MONTAGEM_FISICA.md](GUIA_MONTAGEM_FISICA.md):
+
+1. **Preparo de segurança (`S1` e `S3`):** remover `R4` (`200 Ω`) do `DS3231 ZS-042` e confirmar `0,00 V` no suporte da `CR2032`; soldar os 4 pinos do `PN532`, configurar DIP `1/0` (I2C) e confirmar `SDA/SCL <= 3,40 V` no `DT830B`.
+2. **Painel Frontal (`02` + `06`):** inserir 4 porcas M3 cativas; fixar a CYD com `4× M3×6 mm + arruela`; acomodar `PN532` (encostado na parede de `1,2 mm`) e `DS3231`; conectar `CN1` (`S4`, `< 7 cm`), `P3`, `P1` e `SPK` (buzzer passivo Cx 1 + `100 Ω` Cx 2 ou speaker `8 Ω`); fechar `06_tampa_painel` com `4× M3×8 mm`.
+3. **Mastro e Cabeçote (`04` + `03` + `07`):** inserir 8 porcas M3 no Pedestal 04; passar o chicote de 3 fios (`+5V`/`GND` trançados `22 AWG` + `UART` amarelo); soldar filtro local `S5` (`470 µF` + `100 nF` Cx 1) e driver de LEDs `S6` (`BC547` + `1 kΩ` + `2× 220 Ω`/`150 Ω` + `2× LED 5 mm`); posicionar lente `OV2640` no colar `8,4×8,4 mm`, LEDs nos túneis a 45° e fechar `07_tampa_s3` com `4× M3×8 mm`.
+4. **Base, Validação e Fechamento (`01` + `05`):** inserir 4 porcas M3 na Base 01; fixar Painel e Pedestal (`8× M3×12 mm`); conectar placa de proteção `S2` (`USB-C` + `PTC 2 A` + `TVS SMBJ5.0A` + `470 µF`/`100 nF` Cx 1); executar os 4 testes obrigatórios no `DT830B`; instalar lastro isolado de `500 g`, fechar `05_tampa_inferior` (`4× M3×12 mm`) e colar os 4 pés de silicone.

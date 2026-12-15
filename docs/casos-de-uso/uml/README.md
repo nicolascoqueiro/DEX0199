@@ -1,6 +1,6 @@
 # Diagramas de Casos de Uso (UML)
 
-Diagramas de casos de uso do DEX0199 em **PlantUML**. Os arquivos `.puml` são o código-fonte e os `.svg` são as imagens geradas.
+Diagramas de casos de uso do DEX0199 escritos em **PlantUML**. Os arquivos `.puml` correspondem ao código-fonte e os arquivos `.svg` às renderizações vetoriais.
 
 | # | Diagrama | Fonte |
 | :--- | :--- | :--- |
@@ -13,10 +13,10 @@ Diagramas de casos de uso do DEX0199 em **PlantUML**. Os arquivos `.puml` são o
 ## Atores
 
 - **Professor (Docente):** gerencia aulas, autoriza monitores e opera todos os fluxos do terminal.
-- **Monitor:** opera o terminal com restrições (empréstimo `CASA` exige autorização de professor; empréstimo `BANCADA` sem autorização gera alerta).
-- **Administrador:** gerencia o sistema pelo painel web.
-- **Estação Óptica (ESP32-S3):** ator de sistema que lê QR Codes e os envia ao servidor.
-- **Terminal Kiosk (ESP32 CYD):** ator de sistema que envia heartbeat ao servidor.
+- **Monitor:** opera o terminal com restrições (empréstimo `CASA` exige autorização de docente; empréstimo `BANCADA` sem autorização gera alerta de auditoria).
+- **Administrador:** gerencia inventário, contas, escolas, ocorrências, quarentena e backups pelo painel web.
+- **Estação Óptica (ESP32-S3):** ator de sistema que decodifica QR Codes localmente (Wi-Fi desligado) e transmite os frames validados por checksum ao Terminal Kiosk (CYD) via link serial UART 1-fio (`115200 bps`).
+- **Terminal Kiosk (ESP32 CYD):** ator de sistema que consolida leituras NFC e QR localmente em `LittleFS` e sincroniza eventos, catálogo e heartbeat com o servidor.
 
 ## Diagramas
 
@@ -35,10 +35,10 @@ Diagramas de casos de uso do DEX0199 em **PlantUML**. Os arquivos `.puml` são o
 ### 5. Administração pelo painel web
 ![Painel web](05_painel_web.svg)
 
-## Como atualizar
+## Atualização dos Diagramas
 
-1. Edite o arquivo `.puml` desejado (extensão *PlantUML* do VS Code permite preview).
-2. Gere os SVGs novamente (requer internet, usa o servidor público do PlantUML):
+1. Edite o arquivo `.puml` correspondente (a extensão *PlantUML* no VS Code fornece visualização em tempo real).
+2. Regenere os arquivos `.svg` utilizando o script de renderização (requer acesso à internet para o servidor público PlantUML):
    ```bash
    python docs/casos-de-uso/uml/render.py
    ```

@@ -3,8 +3,8 @@
 // =====================================================================
 // Configuracao da Estacao Optica (ESP32-S3-CAM) — Arquitetura Enxuta v3.0
 //
-// BINARIO UNIVERSAL PARA TODAS AS 18 ESCOLAS DO DF:
-//  - ZERO configuracao de Wi-Fi, URL do servidor ou API Key na S3!
+// BINARIO UNIVERSAL (ZERO CONFIGURACAO POR UNIDADE ESCOLAR):
+//  - Nenhuma configuracao de Wi-Fi, URL do servidor ou API Key na S3.
 //  - Wi-Fi permanece 100% DESLIGADO em operacao normal (menos calor/consumo,
 //    zero stream aberto na rede escolar, zero crosstalk entre totens).
 //  - Envia QR Codes e Heartbeat direto para a CYD por 1 unico fio UART:

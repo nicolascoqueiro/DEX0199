@@ -1,6 +1,6 @@
-# Diagramas UML e Fluxos do MVP
+# Diagramas UML e Fluxos Operacionais
 
-## Fluxo de Empréstimo Offline-First (Câmera ESP32-S3 → UART → Kiosk CYD → Sync)
+## Fluxo de Empréstimo Offline-First (Câmera ESP32-S3 -> UART -> Kiosk CYD -> Sync)
 
 ```mermaid
 sequenceDiagram
@@ -13,11 +13,11 @@ sequenceDiagram
     CYD->>CYD: Valida crachá no /catalogo.json local (offline)
 
     Op->>CYD: Seleciona EMPRESTIMO (BANCADA ou CASA)
-    Op->>S3: Mostra QR Code do item no berço
+    Op->>S3: Apresenta QR Code do item no berço
     S3->>S3: Decodifica QR via quirc (VGA 640x480)
     S3->>CYD: UART 1-fio ($QR,<seq>,<codigo>*<XOR>)
     CYD->>CYD: Atualiza /catalogo.json e grava evento em /fila.jsonl
-    CYD-->>Op: Exibe confirmação visual + bipe
+    CYD-->>Op: Exibe confirmação visual + sinal sonoro
 
     Note over CYD,SRV: Quando houver Wi-Fi (assíncrono)
     CYD->>SRV: POST /api/sync/lote (X-Api-Key, X-Dispositivo, X-Escola-Id)

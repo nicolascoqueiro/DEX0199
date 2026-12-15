@@ -2,7 +2,7 @@
  * DEX0199 - Firmware do Terminal Kiosk v3.0 (ESP32-2432S028R / CYD)
  * Arquitetura Offline-First + Link Serial 1-Fio S3 + Provisionamento NVS/Portal
  *
- * Destaques v3.0 (1 binario universal para as 18 escolas do DF):
+ * Destaques v3.0 (binario unico universal, provisionavel sem recompilacao):
  *  - Provisionamento zero-recompilacao: NVS Preferences("dex0199") + Portal Cativo
  *    Wi-Fi ("DEX0199-SETUP") + Calibracao interativa de Touch 4 pontos na tela.
  *  - Link serial 1-fio da ESP32-S3-CAM em Serial2 (CYD P3 GPIO 35 RX, 115200 8N1)

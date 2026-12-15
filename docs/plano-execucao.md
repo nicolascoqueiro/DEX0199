@@ -1,57 +1,61 @@
-# Plano de Execução e Implantação — DEX0199 (15 Escolas Públicas do DF + UnB)
+# Plano de Execução e Validação — DEX0199 v2.0
 
-Este plano consolida o roteiro prático de montagem, validação e implantação do **DEX0199 v2.0** utilizando exclusivamente as placas do laboratório da UnB + itens essenciais de baixo custo, pronto para entrar em operação antes do início das aulas no Distrito Federal.
+Este documento estabelece o roteiro técnico de montagem, validação em bancada, operação piloto em **uma unidade escolar** (utilizando as 4 placas embarcadas do projeto em conjunto com as 3 caixas do **Kit Básico de Robótica GE1** da escola) e critérios de padronização para futura replicação na rede.
 
 ---
 
-## 1. Riscos Críticos Já Blindados na Arquitetura v2.0
+## 1. Riscos Técnicos Mitigados na Arquitetura v2.0
 
-| Risco Anterior (v0.1/v1) | Como foi Eliminado na v2.0 |
+| Risco Identificado na Revisão Anterior (v0.1/v1) | Mitigação Implementada na Revisão v2.0 |
 | :--- | :--- |
-| **Câmera HTTP aberta na rede escolar (LGPD/ECA)** | Wi-Fi da ESP32-S3 **100% desligado** em operação; SoftAP isolado `DEX-CAM-CAL` só abre segurando `BOOT` 3 s e desliga em 5 min. |
-| **Split-brain de canal Wi-Fi / ESP-NOW + crosstalk multi-totem** | Substituído por **link UART 1-fio** (`S3 TX → CYD P3 IO35`, `115200 bps` com checksum XOR). Zero rádio na S3, zero interferência entre bancadas! |
-| **Conflito `VSPI` na CYD + logout instantâneo `millis()`** | `#define USE_HSPI_PORT` adicionado em `User_Setup.h` e comparação segura com `millis()` fresco em `loop()`. |
-| **Failover `4×AA + MP1584EN + 2×SS34` (brownout) + `CR2032` no `ZS-042`** | Substituído por **fonte USB-C `5 V / 3 A` INMETRO + PTC 2 A + TVS `SMBJ5.0A` + Cap `470 µF`** (e Mini-UPS 5 V pronto opcional); remoção obrigatória de `R4` (200 Ω) no `ZS-042`; `PN532` alimentado em `5 V` (fora do LDO da CYD). |
-| **Recompilar firmware para cada escola da rede** | **1 binário universal** para a S3 e **1 binário universal** para a CYD com **Portal Cativo (`DEX0199-SETUP`)** salvando tudo em NVS + calibração de touch na tela + `partitions.csv` dual-OTA. |
-| **Filas de 12–29 min por aula (sem crachá para aluno)** | **Devolução Expressa (<1,5 s sem login)** na tela inicial, remoção do `delay(1200)` no login, troca rápida de crachá, **feedback pós-aula opcional** e campo opcional `turma_beneficiario`. |
-| **Desgaste de Flash LittleFS + corrupção em queda de energia** | `ETag`/`304 Not Modified` (corta >99% das escritas em idle), streaming snapshot → `/catalogo.tmp`, recovery `.tmp`, quarentena anti-*poison-pill* e UUID v4 por TRNG (`esp_fill_random`). |
-| **Colisões, peças flutuando e desfoque no 3D v0.1** | Redesign **v2.0 em 7 peças planas (0% suportes, mesa `180×180 mm`, ~291 g)** com `0` colisões, `0` arestas non-manifold, furos M3 com erro `0,000 mm` e óptica `VGA @ 175 mm` lendo QRs de `20–30 mm` (`≥ 3,36 px/mód`). |
+| **Stream de câmera HTTP exposto na rede escolar (LGPD/ECA)** | Rádio Wi-Fi da ESP32-S3 mantido permanentemente desligado (`WiFi.mode(WIFI_OFF)`); SoftAP isolado `DEX-CAM-CAL` ativa apenas sob retenção física de `BOOT` por 3 s com desligamento automático em 5 min. |
+| **Conflito de canal Wi-Fi/ESP-NOW e *crosstalk* entre terminais** | Substituição integral por **link serial UART 1-fio** (`S3 TX -> CYD P3 GPIO 35`, `115200 bps 8N1` com checksum XOR-8). Ausência total de rádio na S3. |
+| **Conflito `VSPI` na CYD e expiração prematura de sessão** | Definição obrigatória de `#define USE_HSPI_PORT` em `User_Setup.h`, remoção de IRQ no `GPIO 36` (Errata ESP32 §3.11) e controle temporal consistente em `loop()`. |
+| **Instabilidade de energia (`4×AA + MP1584EN`) e sobrecarga na `CR2032`** | Alimentação regulada por fonte USB-C `5 V / 3 A` INMETRO + `PTC 2,0 A` + `TVS SMBJ5.0A` + capacitores `470 µF/100 nF` (Caixa 1 do Kit GE1); remoção obrigatória de `R4` (`200 Ω`) no `DS3231 ZS-042`; alimentação do `PN532` pelo barramento `+5V_SYS`. |
+| **Iluminação fraca de LEDs brancos diretamente em `3,3 V`** | Acionamento dos 2 LEDs brancos `5 mm` (Caixa 1) em `+5V_SYS` por meio de transistor `BC547` (Caixa 1) + resistor de base `1 kΩ` (Caixa 2), consumindo apenas `2,6 mA` do `GPIO 2` da S3. |
+| **Recompilação de firmware por unidade escolar** | Binário universal único para a S3 e binário universal para a CYD com provisionamento via Portal Cativo (`DEX0199-SETUP`) em NVS, calibração de touch em 4 pontos e tabela `partitions.csv` dual-OTA. |
+| **Gargalo operacional em trocas de turma** | **Devolução Expressa** (`< 1,5 s` sem autenticação), troca rápida de operador, **feedback pós-aula opcional** (`feedback_obrigatorio = '0'`) e campo opcional `turma_beneficiario`. |
+| **Desgaste de Flash LittleFS e corrupção por corte de energia** | Uso de `ETag`/`304 Not Modified` (redução superior a 99% em escritas ociosas), gravação atômica por streaming (`/catalogo.tmp`), recuperação `.tmp`, quarentena anti-*poison-pill* e UUID v4 via TRNG (`esp_fill_random`). |
+| **Falhas geométricas e ópticas na estrutura 3D v0.1** | Redesign v2.0 em 7 peças planas (`~292 g`, mesa `>= 180×180 mm`) com `0` colisões, `0` arestas não-manifold, furos M3 com erro `0,000 mm` e óptica `VGA @ 175 mm` decodificando QR de `20–30 mm` (`>= 3,36 px/mód`). |
 
 ---
 
-## 2. Roteiro de Execução até Fevereiro (5 Marcos)
+## 2. Roteiro de Execução e Validação (4 Marcos)
 
 ```mermaid
 flowchart LR
-    M1["Marco 1: Impressao e Bancada (3-4 dias)"] --> M2["Marco 2: Teste de Fogo Offline+Sync (2 dias)"]
-    M2 --> M3["Marco 3: Piloto 1 Escola UnB/DF (1 semana)"]
-    M3 --> M4["Marco 4: Producao Lote 15 Escolas + UnB (2-3 sem)"]
-    M4 --> M5["Marco 5: Rollout DF e Operacao (Fevereiro)"]
+    M1["Marco 1: Validacao de Bancada e Unidade 1"] --> M2["Marco 2: Ensaios Offline e Resiliencia"]
+    M2 --> M3["Marco 3: Operacao Piloto na Escola"]
+    M3 --> M4["Marco 4: Padronizacao para Replicacao na Rede"]
 ```
 
-### Marco 1 — Validação do Protótipo #1 na Bancada da UnB (3–4 dias)
-- [ ] **Software:** Rodar `python -B -W error server/test_server.py` (confirmar 16/16 OK) e `python -B hardware/3d/validar_3d.py` (confirmar 100% PASS).
-- [ ] **Eletrônica Segura:** Remover o resistor **`R4` (200 Ω)** do módulo `DS3231 ZS-042` (medir `0,00 V` no suporte da CR2032); validar no multímetro `SDA/SCL ≤ 3,4 V` no `PN532` em `5 V` com DIP `1/0`; conferir pinagem `CN1`/`P3`/`P1` da CYD.
-- [ ] **Impressão 3D v2.0:** Imprimir as 7 peças em `hardware/3d/stl/` (PETG ou PLA escuro fosco na base, `0,20 mm`, 3 perímetros, 20% infill, **0% suportes** exceto suporte tree interno na Peça 02 — ~291 g total) e montar com parafusos/porcas M3 comuns + lastro `500 g` + pés de silicone.
-- [ ] **Gravação & Calibração:**
-  1. Gravar `firmware-s3` (PSRAM `OPI PSRAM`); segurar `BOOT` 3 s → conectar no Wi-Fi `DEX-CAM-CAL` → `http://192.168.4.1/` → focar lente em um QR `25×25 mm` no berço → reiniciar (Wi-Fi desliga).
-  2. Gravar `firmware-cyd` (com `User_Setup.h` contendo `USE_HSPI_PORT` e `partitions.csv`); abrir **`CFG`** na tela → calibrar os 4 cantos do touch e configurar Wi-Fi/`SERVER_URL`/`API_KEY`/`escola_id` pelo Portal Cativo `DEX0199-SETUP`.
+### Marco 1 — Validação de Software, Impressão 3D e Montagem da Unidade de Referência
 
-### Marco 2 — Teste de Fogo Offline + Confiabilidade (2 dias)
-- [ ] Confirmar no Painel Web (`http://localhost:8000/`, trocar a senha padrão `admin` no 1º acesso!) que a CYD está **online** e reportando **`Câmera S3: OK`**, **`NFC: OK`** e **`RTC: OK`**.
-- [ ] Desligar o Wi-Fi → testar: login de professor → abrir aula → emprestar 3 itens (QR `25 mm` + NFC + caixa por quantidade) → **cortar a energia da tomada e religar** → confirmar `PEND:N` preservado → testar **Devolução Expressa** na tela inicial → encerrar aula pulando feedback.
-- [ ] Religar o Wi-Fi → confirmar drenagem automática de `PEND:0`, `304 Not Modified` nos snapshots seguintes e histórico exato no painel.
+- [ ] **Gate automatizado de software e 3D:** executar `python -B scripts/validar_release_main.py --strict-git` e confirmar aprovação em todos os 6 gates (`16/16` suítes do servidor com `-W error` e `100% PASS` em `hardware/3d/validar_3d.py`).
+- [ ] **Separação de recursos do Kit GE1 da escola:** conferir os itens disponíveis nas Caixas 1, 2 e 3 conforme o [Guia Técnico de Montagem Física](hardware/GUIA_MONTAGEM_FISICA.md) (`2× 470 µF`, `2× 100 nF`, `2× LED 5 mm`, `1× BC547`, `2× 220 Ω`, `1× buzzer passivo`, resistores `1 kΩ`/`100 Ω`/`150 Ω`, multímetro `DT830B`, alicates/pinças ESD, velcro e etiquetas NTAG).
+- [ ] **Preparo obrigatório de segurança (`S1` e `S3`):** remover `R4` (`200 Ω`) do `DS3231 ZS-042` e confirmar `0,00 V` no suporte da `CR2032`; soldar os 4 pinos do `PN532`, configurar DIP `1/0` e validar `SDA/SCL <= 3,40 V` no `DT830B`.
+- [ ] **Impressão 3D e integração mecânica:** fatiar e imprimir as 7 peças de `hardware/3d/stl/` (`0,20 mm`, 3 perímetros, `20%` Gyroid, suporte *tree* apenas na Peça 02) e montar utilizando os 28 parafusos M3 (respeitando `M3×6 mm + arruela` nos furos cegos da CYD), 16 porcas M3 cativas, lastro isolado de `500 g` e 4 pés de silicone.
+- [ ] **Gravação e calibração:**
+  1. Gravar `firmware-s3` com `PSRAM: OPI PSRAM`; acionar `BOOT` por `3 s` (`DEX-CAM-CAL` -> `http://192.168.4.1/`), focar a lente em um QR `25×25 mm` no berço e reiniciar (Wi-Fi OFF).
+  2. Gravar `firmware-cyd` com `User_Setup.h` (`USE_HSPI_PORT`) e `partitions.csv`; manter pressionado o botão físico `BOOT` (`GPIO 0`) por `3 s` para abrir o menu de manutenção, calibrar os 4 pontos do touchscreen e provisionar Wi-Fi, `SERVER_URL`, `API_KEY`, `DEVICE_ID` e `escola_id` pelo Portal Cativo `DEX0199-SETUP`.
 
-### Marco 3 — Piloto Controlado em 1 Laboratório (1 semana)
-- [ ] Imprimir 15–20 etiquetas QR **`25×25 mm` ou `30×30 mm`** direto pelo botão **Etiquetas QR** do Painel Web em papel **BOPP/Poliéster fosco** (ou laminado fosco) + tags NFC anti-metal para ferramentas metálicas.
-- [ ] Acompanhar 3 métricas reais: tempo médio de retirada/devolução (**meta < 5 s** na Devolução Expressa), taxa de leitura QR na 1ª tentativa (**meta > 95%**), e zero perda de eventos em quedas de Wi-Fi/energia.
+### Marco 2 — Ensaio de Resiliência Offline, Energia e Sincronização
 
-### Marco 4 — Linha de Montagem Enxuta para as 15 Escolas Públicas do DF + UnB (2–3 semanas)
-- [ ] Conferir as **15 escolas + UnB** (já pré-cadastradas pelo Schema v4) e criar contas de coordenadores na aba **Escolas/Admins** do servidor central (ou implantar 1 Mini PC/Raspberry Pi Linux com `systemd` + backup 3-2-1 automático por escola, conforme disponibilidade de rede HTTPS).
-- [ ] Padronizar checklist de bancada por unidade (QA/QC em 10 min/totem): remoção `R4` do `ZS-042`, conferência `SDA/SCL ≤ 3,4 V`, gravação do binário único S3 + binário único CYD, teste de foco `DEX-CAM-CAL`, teste de bip `GPIO26` e teste de sync na escola destino via Portal Cativo.
-- [ ] Preparar **2 unidades sobressalentes (~10%)** para troca rápida (*swap*) sem parar nenhum laboratório durante o semestre.
+- [ ] Iniciar o servidor local (`python server/dex_server.py --kit-ge1`), alterar a senha inicial `admin` no painel web e confirmar na barra de status da CYD: `S3:OK`, `NFC:OK` e `RTC HH:MM`.
+- [ ] Simular perda de conectividade (desconectar Wi-Fi): autenticar docente via crachá NFC (ou etiqueta NTAG do Kit GE1), iniciar aula, registrar 3 empréstimos (QR `25 mm`, NFC e item por quantidade), **interromper a alimentação na tomada e religar**, confirmar preservação de `Fila:N` (e `PEND:N` no cabeçalho) em `LittleFS`, executar **Devolução Expressa** na tela inicial e encerrar a aula pulando o feedback.
+- [ ] Restabelecer o Wi-Fi e validar drenagem completa (`Fila:0`), respostas `304 Not Modified` nos snapshots subsequentes, ausência de itens na aba **Quarentena Sync** e integridade do histórico no banco SQLite.
 
-### Marco 5 — Entrega nas Escolas e Rotina Operacional (Fevereiro)
-- [ ] Fixar cada totem na bancada (pés de silicone + ancoragem opcional pelas 2 orelhas laterais da `05_tampa_inferior`) em altura ergonômica acessível (`0,80–0,95 m`).
-- [ ] Colar cartão visual de 3 passos ao lado do totem (*1. Devolução rápida: passe o item direto na câmera | 2. Retirada: encoste crachá do Professor/Monitor → Empréstimo → passe o item*).
-- [ ] Entregar crachás NFC apenas a docentes e monitores autorizados; orientar revisão semanal da aba **Quarentena Sync** e **Alertas**.
+### Marco 3 — Operação Piloto no Laboratório da Escola
+
+- [ ] Gerar e imprimir `15` a `20` etiquetas QR (`25×25 mm` ou `30×30 mm`) pela função **Etiquetas QR** do painel web em material BOPP/poliéster fosco (ou papel laminado fosco), além de etiquetas NFC anti-metal para ferramentas metálicas.
+- [ ] Fixar o totem na bancada do laboratório (altura ergonômica recomendada de `0,80` a `0,95 m`), utilizando os pés de silicone ou ancoragem pelas 2 orelhas laterais (`Ø4,5 mm`) da Tampa Inferior 05.
+- [ ] Acompanhar durante 1 semana letiva os indicadores operacionais:
+  - Tempo médio de **Devolução Expressa**: meta `< 5 s` por item;
+  - Taxa de decodificação QR na primeira apresentação: meta `> 95%`;
+  - Integridade de eventos sob quedas de Wi-Fi ou energia: meta `0` eventos perdidos.
+
+### Marco 4 — Padronização Documental para Replicação Futura na Rede
+
+- [ ] Consolidar o protocolo de inspeção de bancada (checklist de `10 min/unidade`: remoção de `R4`, validação `<= 3,40 V` do `PN532`, os 4 testes `DT830B`, gravação dos binários universais, calibração `DEX-CAM-CAL`, validação de áudio `GPIO 26` e teste de sincronização via Portal Cativo).
+- [ ] Utilizar a estrutura multi-escola já implementada no Schema v4 (`91_escolas_rede_df.sql`, isolamento por `escola_id` e contas administrativas escopadas) caso o projeto seja expandido para outras unidades escolares da rede com seus respectivos kits GE1.
+- [ ] Estabelecer rotina semanal de acompanhamento das abas **Quarentena Sync**, **Alertas** e verificação da pasta de backups automáticos do banco SQLite.

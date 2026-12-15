@@ -2,7 +2,7 @@
  * DEX0199 - Firmware da Estacao Optica v3.0 (ESP32-S3-CAM)
  * Arquitetura Enxuta: Link Serial 1-Fio (UART TX -> CYD P3 GPIO 35)
  *
- * Operacao normal (18 escolas do DF — binario unico universal):
+ * Operacao normal (binario unico universal):
  *  - Wi-Fi 100% DESLIGADO (WiFi.mode(WIFI_OFF)): zero stream na rede escolar,
  *    zero crosstalk entre totens, menor aquecimento e zero configuracao na S3.
  *  - Captura GRAYSCALE em VGA (640x480) quando ha PSRAM ou QVGA (320x240)
@@ -265,7 +265,7 @@ static void tentarRecuperarCamera() {
 }
 
 // =====================================================================
-// TASK DEDICADA DE LEITURA QR (CORE 1 + WDT + IDLE THROTTLE)
+// TASK DEDICADA DE LEITURA QR (CORE 0 + WDT + IDLE THROTTLE)
 // =====================================================================
 static void taskLeitorQR(void *pvParameters) {
   (void)pvParameters;

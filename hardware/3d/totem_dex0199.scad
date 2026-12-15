@@ -1,6 +1,6 @@
 // ============================================================================
-// DEX0199 - Gabinete Totem de Bancada (v2.0 - VALIDADO MANIFOLD & 0% SUPORTES)
-// 100% sincronizado 1:1 com hardware/3d/dimensoes_v2.py e gerar_stl.py!
+// DEX0199 - Gabinete Totem de Bancada (v2.0 - VALIDADO MANIFOLD & DFM FDM)
+// 100% sincronizado 1:1 com hardware/3d/dimensoes_v2.py e gerar_stl.py.
 // Todas as medidas estao em milimetros (mm).
 //
 // Pecas disponiveis para visualizacao / exportacao no OpenSCAD:

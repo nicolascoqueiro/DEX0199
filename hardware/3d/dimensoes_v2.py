@@ -66,7 +66,7 @@ PWR_CABLE_X1 = 116.0
 PWR_CABLE_Z0 = BASE_Z0
 PWR_CABLE_Z1 = 11.0
 
-# Furos M3: Base <-> Tampa Inferior (4x M3x10, sem colidir com mastro ou painel)
+# Furos M3: Base <-> Tampa Inferior (4x M3x12, sem colidir com mastro ou painel)
 BASE_COVER_HOLES = [
     (8.0, 8.0),
     (BASE_W - 8.0, 8.0),
@@ -74,7 +74,7 @@ BASE_COVER_HOLES = [
     (BASE_W - 8.0, BASE_D - 8.0),
 ]
 
-# Furos M3: Base <-> Painel Frontal (4x M3x10, livres de CYD/DS3231 e >= 24 mm da PN532)
+# Furos M3: Base <-> Painel Frontal (4x M3x12, livres de CYD/DS3231 e >= 24 mm da PN532)
 PANEL_MOUNT_HOLES = [
     (10.0, 94.0),
     (94.0, 85.0),

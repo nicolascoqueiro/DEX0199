@@ -1,540 +1,438 @@
-# Guia Completo de Montagem Física — Totem DEX0199 (v2.0)
+# Guia Técnico de Montagem Física — Totem DEX0199 v2.0
 
-> **Para quem é este manual?**  
-> Este guia foi escrito passo a passo para que **qualquer pessoa — mesmo quem nunca pegou em um ferro de solda, multímetro ou placa eletrônica na vida** — consiga imprimir, soldar, passar os fios, parafusar, testar e colocar o **Totem DEX0199 v2.0** em operação com segurança total.
->
-> - **Tempo estimado de montagem:** `2h30 a 3h30` na primeira unidade (`~45–60 min` após pegar prática).
-> - **Complexidade:** Iniciante assistido — **zero placa PCB customizada**, **zero insertos metálicos aquecidos** (100% porcas M3 comuns) e **0% suportes** em 6 das 7 peças 3D.
-> - **Especificação base:** 100% sincronizado com [docs/hardware/README.md](README.md), [hardware/3d/dimensoes_v2.py](../../hardware/3d/dimensoes_v2.py), [firmware-cyd/config.h](../../firmware-cyd/config.h) e [firmware-s3/config.h](../../firmware-s3/config.h).
+Manual completo de fabricação, preparação elétrica, soldagem, cabeamento, integração mecânica no gabinete 3D, validação com multímetro e comissionamento inicial do totem **DEX0199 v2.0**, estruturado para utilização integrada dos recursos disponíveis nas **3 caixas do Kit Básico de Robótica GE1 de uma escola** em conjunto com as 4 placas embarcadas do projeto e insumos complementares de baixo custo.
 
-![Visão Ilustrativa do Totem DEX0199 em Bancada](img/montagem/00_capa_totem_bancada.png)
-*Ilustração conceitual do Totem DEX0199 v2.0 em uso na bancada escolar: tela touch 2.8" à esquerda, leitor NFC de crachá à direita, berço aberto para leitura de QR Code à frente e braço óptico com câmera e 2 LEDs apontados para baixo. (Para a posição exata do mastro traseiro-esquerdo e o encaixe real das 7 peças STL, veja a Figura 01 abaixo.)*
+![Vistas Isométricas do Totem DEX0199 v2.0 Montado (STL Real)](img/montagem/01_totem_montado_isometrico.png)
+*Prancha 01 — Vistas isométricas frontal-esquerda e traseira-direita geradas diretamente das malhas STL reais (`hardware/3d/stl/`), com dimensões externas (177,0 x 166,0 x 233,1 mm) e identificação das interfaces externas.*
 
 ---
 
-## Índice Rápido
+## Sumário
 
-1. [Visão Geral do Projeto 3D (As 7 Peças)](#1-visão-geral-do-projeto-3d-as-7-peças)
-2. [Curso Relâmpago para Iniciantes (Componentes, Polaridade, Solda e Multímetro)](#2-curso-relâmpago-para-iniciantes-componentes-polaridade-solda-e-multímetro)
-3. [Lista Completa de Materiais, Valores Técnicos e Orçamento (R\$)](#3-lista-completa-de-materiais-valores-técnicos-e-orçamento-r)
-4. [Mapa Completo de Solda: Onde Precisa Soldar vs. Onde Apenas Plugar](#4-mapa-completo-de-solda-onde-precisa-soldar-vs-onde-apenas-plugar)
-5. [Guia de Corte e Cores dos Fios (Prepare Antes de Montar)](#5-guia-de-corte-e-cores-dos-fios-prepare-antes-de-montar)
-6. [Etapa 1 — Preparação Obrigatória de Segurança na Bancada (DS3231 e PN532)](#6-etapa-1--preparação-obrigatória-de-segurança-na-bancada-ds3231-e-pn532)
-7. [Etapa 2 — Soldagem da Placa de Proteção e Distribuição 5 V](#7-etapa-2--soldagem-da-placa-de-proteção-e-distribuição-5-v)
-8. [Etapa 3 — Pinagem Exata das Placas e Montagem dos Chicotes](#8-etapa-3--pinagem-exata-das-placas-e-montagem-dos-chicotes)
-9. [Etapa 4 — Montagem Física do Painel Frontal (Peças 02 e 06)](#9-etapa-4--montagem-física-do-painel-frontal-peças-02-e-06)
-10. [Etapa 5 — Montagem Física do Mastro e Cabeçote da Câmera (Peças 04, 03 e 07)](#10-etapa-5--montagem-física-do-mastro-e-cabeçote-da-câmera-peças-04-03-e-07)
-11. [Etapa 6 — Passagem Final dos Fios, Lastro e Fechamento da Base (Peças 01 e 05)](#11-etapa-6--passagem-final-dos-fios-lastro-e-fechamento-da-base-peças-01-e-05)
-12. [Etapa 7 — Conferência de Parafusos, 4 Testes no Multímetro e Primeira Ligação](#12-etapa-7--conferência-de-parafusos-4-testes-no-multímetro-e-primeira-ligação)
-13. [Solução de Problemas Comuns (Troubleshooting)](#13-solução-de-problemas-comuns-troubleshooting)
-
----
-
-## 1. Visão Geral do Projeto 3D (As 7 Peças)
-
-Antes de pegar qualquer parafuso, conheça as **7 peças impressas em 3D** que formam o gabinete do DEX0199 v2.0. Todas foram projetadas para caber em qualquer impressora com mesa **`≥ 180 × 180 mm`** (Bambu Lab A1 Mini, Creality Ender 3, Prusa Mini/MK4, etc.) e somam apenas **`~292 g` de filamento** no total.
-
-![Visão Geral 3D e Vista Explodida das 7 Peças STL](img/montagem/01_visao_geral_totem_3d.png)
-
-### Parâmetros de Impressão 3D (Fatiador: Bambu Studio / OrcaSlicer / PrusaSlicer / Cura)
-- **Material:** **PETG** (recomendado para escolas, aguenta melhor calor; ou **PETG-V0 / ABS-FR** retardante à chama para implantação definitiva). Use cor **preta ou cinza-escuro fosco** na Peça `01` (Base/Berço QR) para dar máximo contraste na leitura das etiquetas brancas.
-- **Altura de camada:** `0,20 mm` · **Perímetros (paredes):** `3` · **Preenchimento (infill):** `20% Gyroid`.
-- **Suportes:** **DESLIGADOS (0%)** nas peças `01`, `03`, `04`, `05`, `06` e `07`. Ligue **Suporte em Árvore (Tree — somente na mesa)** **apenas** na Peça `02_painel_frontal_cyd_nfc.stl` (para apoiar o berço interno do relógio DS3231 e as torres).
-
-| # | Arquivo STL em `hardware/3d/stl/` | O que vai dentro / função | Como apoiar na mesa | Tamanho na mesa (mm) | Massa PLA/PETG |
-| :-: | :--- | :--- | :--- | :---: | :---: |
-| **01** | [01_base_e_berco_qr.stl](../../hardware/3d/stl/01_base_e_berco_qr.stl) | Base principal, Berço QR aberto (guias em L), baia de lastro `500 g`, baia de energia 5V e prensa-cabo S | **De cabeça para baixo** (`Z=28` na mesa, 0% suportes) | `160,0 × 166,0 × 25,0` | ~73,1 g |
-| **02** | [02_painel_frontal_cyd_nfc.stl](../../hardware/3d/stl/02_painel_frontal_cyd_nfc.stl) | Painel inclinado a `35°` que abriga a tela CYD 2.8", o leitor NFC PN532 e o relógio DS3231 | **Face frontal 35° para baixo** (*suporte tree interno*) | `160,0 × 76,8 × 44,2` | ~36,9 g |
-| **03** | [03_braco_camera_s3.stl](../../hardware/3d/stl/03_braco_camera_s3.stl) | Coluna + braço horizontal + cabeçote óptico da câmera ESP32-S3 (`d = 175 mm`) + 2 furos LED a `45°` | **Deitado de lado** (`X=0` plano, 0% suportes) | `161,0 × 170,0 × 94,0` | ~90,6 g |
-| **04** | [04_pedestal_mastro.stl](../../hardware/3d/stl/04_pedestal_mastro.stl) | Pedestal intermediário (`32 mm` de altura) com duto central `16×16 mm` e **8 rasgos de porcas M3** | **Em pé** (`Z=28` na mesa, 0% suportes) | `42,0 × 42,0 × 32,0` | ~25,7 g |
-| **05** | [05_tampa_inferior.stl](../../hardware/3d/stl/05_tampa_inferior.stl) | Tampa de baixo da base com 4 rebaixos p/ pés de silicone (`Ø12 mm`) e 2 orelhas de fixação na mesa | **Invertida** (rebaixos dos pés p/ cima, 0% suportes) | `177,0 × 166,0 × 3,0` | ~44,5 g |
-| **06** | [06_tampa_painel.stl](../../hardware/3d/stl/06_tampa_painel.stl) | Tampa traseira do painel com suporte do alto-falante `Ø24 mm`, 2 dedos retentores do NFC e ventilação | **Costas planas para baixo** (`Y=123`, 0% suportes) | `160,0 × 56,0 × 31,0` | ~15,8 g |
-| **07** | [07_tampa_s3.stl](../../hardware/3d/stl/07_tampa_s3.stl) | Tampa superior com venezianas térmicas (`< 2 mm`, à prova de dedo) do cabeçote S3 | **Plana** (`Z=233` na mesa, 0% suportes) | `72,0 × 56,0 × 3,0` | ~5,1 g |
-| — | [totem_completo_montado.stl](../../hardware/3d/stl/totem_completo_montado.stl) | *Apenas referência visual 3D (**NÃO imprimir**)* | Visualização | `177,0 × 166,0 × 233,1` | **Total: ~291,6 g** |
-
-> **Dica de limpeza pós-impressão:** Antes de começar a montar, retire os suportes internos da Peça `02` com um alicate de bico fino e passe uma broca `3,2 mm` (ou o próprio parafuso M3 girando na mão) pelos furos passantes caso tenha ficado alguma rebarba de plástico.
+1. [Escopo Técnico e Política de Uso dos Recursos da Escola (Kit GE1)](#1-escopo-técnico-e-política-de-uso-dos-recursos-da-escola-kit-ge1)
+2. [Lista Completa de Materiais (BOM), Ferramentas e Custos](#2-lista-completa-de-materiais-bom-ferramentas-e-custos)
+3. [Referência Estrutural 3D: Vista Explodida, Cortes Técnicos e Impressão FDM](#3-referência-estrutural-3d-vista-explodida-cortes-técnicos-e-impressão-fdm)
+4. [Fundamentos Técnicos de Bancada: Componentes, Polaridade, Solda e DT830B](#4-fundamentos-técnicos-de-bancada-componentes-polaridade-solda-e-dt830b)
+5. [Mapa Consolidado dos Pontos de Solda (S1 a S6) versus Encaixe Mecânico](#5-mapa-consolidado-dos-pontos-de-solda-s1-a-s6-versus-encaixe-mecânico)
+6. [Etapa 1 — Preparo Obrigatório de Segurança das Placas (DS3231 e PN532)](#6-etapa-1--preparo-obrigatório-de-segurança-das-placas-ds3231-e-pn532)
+7. [Etapa 2 — Pinagem Completa das Placas (CYD 2.8" e ESP32-S3-CAM)](#7-etapa-2--pinagem-completa-das-placas-cyd-28-e-esp32-s3-cam)
+8. [Etapa 3 — Preparação e Corte do Chicote Elétrico (Cores, Bitolas e Comprimentos)](#8-etapa-3--preparação-e-corte-do-chicote-elétrico-cores-bitolas-e-comprimentos)
+9. [Etapa 4 — Montagem Elétrica por Subsistema (Energia, I2C/Áudio e UART/LEDs)](#9-etapa-4--montagem-elétrica-por-subsistema-energia-i2cáudio-e-uartleds)
+10. [Etapa 5 — Diagrama Mestre de Interconexão das 3 Zonas do Gabinete](#10-etapa-5--diagrama-mestre-de-interconexão-das-3-zonas-do-gabinete)
+11. [Etapa 6 — Montagem Mecânica no Gabinete 3D e Mapa dos 28 Parafusos M3](#11-etapa-6--montagem-mecânica-no-gabinete-3d-e-mapa-dos-28-parafusos-m3)
+12. [Etapa 7 — Validação Elétrica Pré-Energização no Multímetro DT830B](#12-etapa-7--validação-elétrica-pré-energização-no-multímetro-dt830b)
+13. [Etapa 8 — Gravação de Firmware, Calibração Óptica e Provisionamento](#13-etapa-8--gravação-de-firmware-calibração-óptica-e-provisionamento)
+14. [Diagnóstico Técnico de Falhas Comuns](#14-diagnóstico-técnico-de-falhas-comuns)
 
 ---
 
-## 2. Curso Relâmpago para Iniciantes (Componentes, Polaridade, Solda e Multímetro)
+## 1. Escopo Técnico e Política de Uso dos Recursos da Escola (Kit GE1)
 
-Se você nunca mexeu com eletrônica, leia esta seção com calma (leva 3 minutos) e observe a **Figura 02**. Ela evita 99% dos erros de iniciantes!
+O desenvolvimento físico do protótipo e da unidade operacional do **DEX0199 v2.0** parte dos recursos reais existentes em **uma única unidade escolar** (3 caixas do **Kit Básico de Robótica GE1**, catalogado em [database/seeds/kit_ge1.sql](../../database/seeds/kit_ge1.sql)), evitando aquisições redundantes e preservando estritamente os requisitos de confiabilidade elétrica, segurança térmica e conformidade com a LGPD.
 
-![Guia Visual para Iniciantes — Componentes, Polaridade, Solda e Multímetro](img/montagem/02_guia_iniciante_componentes_e_solda.png)
+### 1.1 Componentes e Instrumentos Aproveitados do Kit GE1 (Custo Adicional R\$ 0,00)
 
-### 2.1 Glossário Descomplicado (O que significa cada sigla?)
-- **`+5V` / `VIN` / `VBUS` (fio VERMELHO):** É a energia principal que vem da fonte de parede (igual carregador de celular). **Nunca** deixe encostar no fio preto (`GND`) com a fonte ligada!
-- **`+3,3V` / `3V3` (fio LARANJA):** Energia mais baixa gerada internamente pela tela CYD. Os chips ESP32 funcionam internamente em `3,3 V` — se entrar `5 V` em um pino de sinal (`IO27`, `IO22`, `IO35`), o chip queima!
-- **`GND` (Ground / Terra — fio PRETO):** É o negativo (`0 V`), o "caminho de volta" da eletricidade. **Todas as placas do totem precisam compartilhar o mesmo `GND`** para conseguirem conversar entre si.
-- **`I2C` (`SDA` Azul e `SCL` Roxo):** Um "telefone compartilhado" de apenas 2 fios pelo qual a tela CYD conversa ao mesmo tempo com o relógio (`DS3231`) e com o leitor de crachás (`PN532`). Por ser sensível a ruído, esses fios ficam curtinhos (`< 7 cm`) dentro do painel.
-- **`UART` (`TX → RX`, fio AMARELO):** Um fio único de mão única onde a câmera (`ESP32-S3`) "grita" o texto do QR Code lido (`$QR,...`) para o "ouvido" (`IO35`) da tela CYD.
-- **`AWG` (Bitola do fio):** Medida da grossura do cobre dentro do fio — **quanto menor o número AWG, mais grosso é o fio!** Usamos `22 AWG` (`0,34 mm²`, mais grosso) para energia `+5V/GND` e `24–26 AWG` (`0,14–0,20 mm²`, mais fino) para sinais e áudio.
-- **Polaridade (`+` e `-`):** Alguns componentes só funcionam (ou só são seguros) ligados no sentido certo! Confira a tabela rápida abaixo:
+| Origem no Kit GE1 | Código no Catálogo | Item Existente na Escola | Qtd Usada | Aplicação no Totem DEX0199 v2.0 |
+| :--- | :--- | :--- | :---: | :--- |
+| **Caixa 1 — Eletrônica Básica** | `ge1-cap-470u` | Capacitor eletrolítico `470 µF / 25 V` (15 un.) | **2** | 1× na placa de proteção 5 V (Base) + 1× no filtro local da ESP32-S3 (Cabeçote). |
+| **Caixa 1 — Eletrônica Básica** | `ge1-cap-100n` | Capacitor cerâmico disco `100 nF (104) / 50 V` (15 un.) | **2** | 1× na placa de proteção 5 V (Base) + 1× em paralelo ao `470 µF` na ESP32-S3. |
+| **Caixa 1 — Eletrônica Básica** | `ge1-led-br` | LED branco `5 mm` alto brilho (50 un.) | **2** | Iluminação oblíqua a 45° no cabeçote óptico (cúpula levemente lixada para difusão). |
+| **Caixa 1 — Eletrônica Básica** | `ge1-bc547` | Transistor NPN `BC547` TO-92 (15 un.) | **1** | Estágio driver *low-side* em `5 V` comandado por `S3 GPIO 2` (substitui ligação direta fraca em `3,3 V`). |
+| **Caixa 1 — Eletrônica Básica** | `ge1-r-220` | Resistor `220 Ω 0,25 W` (50 un.) | **2** | Limitadores de corrente dos 2 LEDs em `5 V` (`9,1 mA/LED`; alternativa: `150 Ω` da Caixa 2 para `13,3 mA/LED`). |
+| **Caixa 1 — Eletrônica Básica** | `ge1-buzzer-pass` | Buzzer passivo `5 V` (2 un.) | **1** | Saída de áudio primária em `CYD SPK / GPIO 26` em série com `100 Ω` da Caixa 2 (substitui alto-falante externo). |
+| **Caixa 2 — Sortimento de Resistores (1%)** | `tipo-resistores` | Sortimento resistores `0,25 W 1%` — 30 valores (300 un.) | **2–4** | `1× 1 kΩ` (base do `BC547`), `1× 100 Ω` (série do buzzer passivo) e opcional `2× 150 Ω` (LEDs com maior fluxo luminoso). |
+| **Caixa 3 — Ferramentas e Bancada** | `tipo-multimetro` | Multímetro digital `DT830B` com bipe (1 un.) | **1** | Execução obrigatória dos 4 testes pré-energização, conferência de resistores e validação de `R4` e `PN532`. |
+| **Caixa 3 — Ferramentas e Bancada** | `ge1-alicate-esd` / `ge1-pinca-curva` | Alicate de corte ESD, jogo de alicates (`ge1-jogo-alicates`) e pinças ESD (`ge1-pinca-curva`, `ge1-pinca-reta`) | **1 conj.** | Corte de terminais, remoção mecânica alternativa de `R4`, posicionamento de porcas M3 e acabamento de fios. |
+| **Caixa 3 — Ferramentas e Bancada** | `ge1-proto-400` / `tipo-protoboard` / `tipo-jumpers` | Protoboards `400/830` pts e cabos jumper (120 un.) | **Bancada** | Exclusivos para ensaios isolados de bancada (ex.: teste `≤ 3,40 V` do PN532). **Não instalar jumpers frouxos dentro do gabinete definitivo.** |
+| **Caixa 3 — Ferramentas e Bancada** | `ge1-velcro` | Abraçadeira de velcro (30 un.) | **3** | Fixação alternativa ou complementar do chicote na canaleta traseira do mastro (Peça 03). |
+| **Caixas 1, 2 e 3** | `ge1-nfc-ntag` | Etiquetas NFC NTAG `13,56 MHz` (4 un.) | **1–4** | Validação funcional imediata do leitor `PN532` após a gravação do firmware da CYD. |
 
-| Componente | Tem polaridade? | Como identificar os lados | O que acontece se inverter? |
-| :--- | :---: | :--- | :--- |
-| **Resistor `150 Ω`** (Marrom-Verde-Marrom-Dourado) | **NÃO** | Pode soldar em qualquer direção | Nada (funciona igual) |
-| **Polyfuse `PTC 2,0 A`** | **NÃO** | Pode soldar em qualquer direção | Nada (funciona igual) |
-| **Capacitor Cerâmico `100 nF` (código `104`)** | **NÃO** | Pastilha amarela/laranja, sem lado | Nada (funciona igual) |
-| **Alto-Falante `8 Ω / 0,5 W`** | **NÃO** *(1 unidade)* | 2 fios ligam no conector `SPK` | Funciona normalmente |
-| **LED Branco `5 mm`** | **SIM!** | **Perna longa = `+` (Ânodo)**; **Perna curta / lado achatado da borda = `-` (Cátodo → GND)** | Não acende (mas não queima em 3,3V/5V com resistor) |
-| **Capacitor Eletrolítico `470 µF / 16 V`** | **SIM! CRÍTICO** | **Faixa branca/cinza com sinais `- - -` + perna curta = `GND (-)`**; perna longa = `+5V` | **Superaquece e pode estourar!** |
-| **Diodo TVS `SMBJ5.0A`** | **SIM! CRÍTICO** | **Faixa prateada/branca no corpo = Cátodo → vai no `+5V`!** Lado sem faixa → `GND` | **Entra em curto-circuito!** (O PTC desarma e esquenta) |
-| **Pilha Moeda `CR2032`** | **SIM!** | **Face lisa grande com `+` gravado fica PARA CIMA** (encostando na presilha superior) | Relógio não salva a hora |
+### 1.2 Análise de Engenharia: Itens do Kit GE1 Contraindicados para a Alimentação Principal
 
-### 2.2 Como Fazer uma Solda Segura pela Primeira Vez
-1. **Regule o ferro de solda** em `320 °C a 350 °C` (ou use ferro simples de `30 W a 40 W` com ponta fina tipo lápis).
-2. **Estanhe e limpe a ponta:** derreta um pinguinho de estanho na ponta quente e limpe na esponja úmida (ou esponja de latão). A ponta deve ficar prateada e brilhante.
-3. **A regra dos 3 segundos (calor na peça, não no ar):** encoste a ponta do ferro tocando **ao mesmo tempo** o metal do pino e a ilha de cobre (ou os dois fios trançados) por `1 a 2 segundos`.
-4. **Alimente o estanho (`60/40` de `0,8 mm` com resina/fluxo interno):** encoste o fio de estanho na junção quente (não direto no ferro). Ele vai derreter e escorrer envolvendo tudo em forma de "mini-vulcão" brilhante.
-5. **Solte em ordem:** retire primeiro o fio de estanho, conte `1 segundo`, depois retire o ferro. **Não sopre nem mexa a peça por 3 segundos** enquanto solidifica (mexer cria "solda fria" fosca e quebradiça!).
-6. **Sempre isole emendas de fios:** antes de soldar dois fios soltos, vista um pedaço de `2 cm` de **tubo termo-retrátil** (espaguete retrátil) em um dos fios. Depois de soldar, deslize o tubo sobre a emenda e passe rapidamente o calor lateral do ferro (ou isqueiro longe da chama) até encolher e travar.
+Embora o Kit GE1 contenha reguladores e baterias para práticas didáticas breves, os seguintes itens **não devem ser utilizados** na fonte principal de `5 V` do totem:
 
-### 2.3 Como Usar o Multímetro (Apenas 2 Posições!)
-Conecte sempre a ponta **PRETA** no furo **`COM`** e a ponta **VERMELHA** no furo **`VΩmA`**:
-- **Posição `20 V⎓` (ou `DCV 20`, traço reto com pontilhado embaixo):** mede tensão contínua com o circuito **LIGADO**. Encoste a ponta **preta no `GND`** e a **vermelha no pino** que quer medir. (Se aparecer sinal `-` no visor, você apenas inverteu as pontas.)
-- **Posição Continuidade / Diodo (ícone de som/onda sonora `🔊` ou triângulo de diodo):** testa se dois fios estão encostados (curto-circuito) — **USE SOMENTE COM TUDO DESLIGADO DA TOMADA!** Ao encostar as duas pontas uma na outra, ele apita (`000` no visor).
+- **Regulador linear `L7805CV` (Caixa 1):** exige tensão mínima de entrada de `7,0 V` (*dropout* de `2,0 V`). Sob pico de consumo do totem (`650 mA`), dissiparia aproximadamente `2,0 W` de calor (com fonte `9 V`), exigindo dissipador metálico incompatível com a baia plástica de `22 mm` de altura da Base 01.
+- **Bateria `9 V` (6F22) e suporte `4×AA` NiMH (Caixa 3):** baterias `9 V` possuem alta resistência interna e colapsam rapidamente sob `350 mA` contínuos; conjuntos `4×AA` recarregáveis operam em `4,8 V` nominais e caem abaixo de `4,4 V` durante a descarga, causando reinicializações (*brownout*) no ESP32 e na câmera OV2640.
+- **Buzzer ativo `5 V` (Caixa 1, `ge1-buzzer-ativo`):** possui oscilador interno de frequência fixa e não reproduz corretamente os sinais tonais diferenciados (`ledcWriteTone`) emitidos pelo firmware da CYD. Utilize exclusivamente o **buzzer passivo** (`ge1-buzzer-pass`).
+- **Cabos jumper Dupont (Caixa 3) na fiação permanente:** conectores fêmea simples afrouxam com vibração escolar e produzem resistência de contato variável no barramento `5 V` e no `I2C`. Utilize-os apenas na protoboard de teste; no totem definitivo, empregue **conectores JST 1.25 mm** e **emendas soldadas com tubo termo-retrátil**.
 
 ---
 
-## 3. Lista Completa de Materiais, Valores Técnicos e Orçamento (R\$)
+## 2. Lista Completa de Materiais (BOM), Ferramentas e Custos
 
-### 3.1 Eletrônica Principal (Placas já disponíveis no Laboratório da UnB)
+### 2.1 Grupo A — Placas Embarcadas do Projeto (4 Módulos)
 
-| Componente | Qtd | Especificação / Valores Exatos | Valor de Referência (caso compre avulso) |
-| :--- | :---: | :--- | :---: |
-| **Display ESP32-2432S028R (CYD 2.8")** | 1 | PCB `86 × 50 mm`, furos `78 × 42 mm`, tela `240×320` touch resistivo `XPT2046`, Flash `4 MB`, amplificador `SC8002B` onboard | ~R\$ 75,00 – R\$ 95,00 *(Lab UnB)* |
-| **ESP32-S3-CAM com sensor OV2640** | 1 | Freenove `ESP32-S3-WROOM CAM` / `N16R8` (`57 × 28 mm`, **8 MB OPI PSRAM** obrigatória p/ VGA `640×480`) — também aceita `Seeed XIAO ESP32S3 Sense` | ~R\$ 70,00 – R\$ 95,00 *(Lab UnB)* |
-| **Módulo Leitor NFC PN532 V3 (vermelho)** | 1 | Elechouse V3 (`42,7 × 40,4 mm`), `13,56 MHz`, chaves DIP I2C (`SEL0=1 / SEL1=0`), endereço `0x24`, regulador `3,3 V` interno | ~R\$ 30,00 – R\$ 45,00 *(Lab UnB)* |
-| **Módulo RTC DS3231 (`ZS-042`) + Pilha `CR2032`** | 1 | PCB azul `38 × 22 × 14 mm`, endereço `0x68`, bateria lítio `3 V CR2032` (**remover resistor `R4 = 200 Ω` antes de pôr a pilha!**) | ~R\$ 18,00 – R\$ 25,00 *(Lab UnB)* |
+| # | Componente | Especificação Exata | Qtd | Função no Sistema |
+| :---: | :--- | :--- | :---: | :--- |
+| A1 | **ESP32-2432S028R (CYD 2.8")** | PCB `86 × 50 mm`, furos `78 × 42 mm`, display resistivo 2.8", conectores JST `P1`, `CN1`, `P3` e `SPK` | 1 | Terminal Kiosk: interface gráfica touch, Wi-Fi de sincronização, LittleFS offline, áudio e controle de status. |
+| A2 | **ESP32-S3-CAM (OV2640)** | Freenove WROOM-CAM / N16R8 / S3-EYE (`57 × 28 mm`, OPI PSRAM) ou Seeed XIAO ESP32S3 Sense | 1 | Estação óptica dedicada: captura `VGA 640×480`, decodificação `quirc (float32)` e transmissão UART 1-fio (`Wi-Fi OFF`). |
+| A3 | **Leitor NFC PN532 V3 Red** | PCB `42,7 × 40,4 mm`, chaves DIP de seleção de modo (`SEL0=1`, `SEL1=0` para I2C `0x24`) | 1 | Leitura de crachás NFC de docentes/monitores e etiquetas de patrimônio em `13,56 MHz`. |
+| A4 | **Módulo RTC DS3231 (ZS-042)** | PCB `38 × 22 mm`, interface I2C (`0x68`), suporte para pilha `CR2032` | 1 | Manutenção de data e hora reais durante operação desconectada. **Requer remoção física do resistor `R4` (`200 Ω`).** |
 
-### 3.2 Itens Essenciais de Compra (Energia, Proteção, Cabos, Áudio, LEDs e Mecânica)
+### 2.2 Grupo B — Insumos Externos Complementares (Aquisição Mínima por Unidade)
 
-| # | Componente | Qtd | Valores / Especificações Exatas para Comprar | Custo Unit. Estimado (1 Totem) |
-| :-: | :--- | :---: | :--- | :---: |
-| **1** | **Fonte USB-C `5 V / 3 A` Certificada INMETRO** | 1 | Saída `5,0 V DC`, mínimo `2,5 A` (ideal `3,0 A` — 15 W), cabo USB-C de `1,0–1,5 m`, selo INMETRO | R\$ 30,00 |
-| **2** | **Conector USB-C Fêmea de Painel / Breakout** | 1 | Plaquinha USB-C fêmea 2 ou 4 pinos **COM resistores `Rd = 5,1 kΩ` em `CC1`/`CC2`** (exigido por fontes USB-C modernas!) | R\$ 6,00 |
-| **3** | **Fusível Rearmável Polyfuse PTC** | 1 | **`2,0 A`** (`I_hold = 2,0 A`, `I_trip ≈ 4,0 A`, tensão `6 V` a `30 V`, radial tipo pastilha amarela) | R\$ 2,50 |
-| **4** | **Diodo TVS Unidirecional** | 1 | **`SMBJ5.0A`** (ou equivalente `P6KE6.8A` axial se preferir pernas compridas p/ placa perfurada! Faixa = cátodo no `+5V`) | R\$ 2,50 |
-| **5** | **Capacitores Eletrolíticos** | 2 | **`470 µF / 16 V`** (ou `10 V`, baixa impedância `105 °C`): 1× na placa de proteção + 1× na ponta da ESP32-S3 | R\$ 2,00 |
-| **6** | **Capacitores Cerâmicos Multicapa/Disco** | 2 | **`100 nF` (`0,1 µF`, código `104`, `50 V`)**: 1× na placa de proteção + 1× na ponta da ESP32-S3 | R\$ 1,00 |
-| **7** | **Plaquinha Perfurada Universal** | 1 | Fenolite ou fibra `3 × 3 cm` (ou recortar de uma `5 × 7 cm`), passo padrão `2,54 mm` | R\$ 3,00 |
-| **8** | **Cabos JST `1.25 mm` 4-pinos (MX1.25 / PicoBlade)** | 3 | Chicotes prontos de `15–20 cm` com plugue macho branco 4 pinos (para `P1`, `CN1` e `P3` da CYD) | R\$ 10,00 |
-| **9** | **Mini Alto-Falante + Plugue JST `1.25 mm` 2-pinos** | 1 | **`8 Ω` (8 Ohms), `0,5 W` a `1 W`**, diâmetro **`Ø20 mm` a `Ø24 mm`**, espessura `≤ 5 mm`, com plugue 2 pinos para conector `SPK` da CYD | R\$ 6,00 |
-| **10** | **LEDs Brancos Difusos + Resistores** | 2+2 | **2× LEDs `5 mm` branco neutro (`4000K–5000K`) DIFUSOS** (leitosos, ângulo aberto) + **2× Resistores `150 Ω` `1/4 W` 5%** (Marrom-Verde-Marrom-Dourado) | R\$ 3,00 |
-| **11** | **Fios Flexíveis + Abraçadeiras Nylon** | 1 kit | `1 m` fio `22 AWG` (`0,34 mm²`) Vermelho + `1 m` Preto; `1 m` fio `24–26 AWG` (Amarelo, Azul, Roxo, Laranja, Verde); 5× abraçadeiras `2,5 × 100 mm` | R\$ 6,00 |
-| **12** | **Parafusos M3 + Porcas M3 + Arruelas M3** | 1 kit | **4× `M3×6 mm`** (+ 4 arruelas M3) + **8× `M3×8 mm`** + **12× `M3×12 mm`** + **4× `M3×14 mm`** + **20× Porcas Sextavadas `M3`** *(ver nota abaixo sobre kit alternativo!)* | R\$ 12,00 |
-| **13** | **Pés de Silicone + Lastro `500 g`** | 1 kit | **4× pés autoadesivos de silicone `Ø12 mm`** (`h = 2–3 mm`) + **`~500 g` de lastro** (barra chata de aço, arruelas pesadas ou porcas M12/M16) | R\$ 10,00 |
-| **14** | **Filamento Impressão 3D (7 peças)** | ~292 g | **PETG** (ou PLA escuro fosco na base) — ~0,3 kg por totem (1 rolo de `1 kg` imprime **3 totens completos**!) | R\$ 32,00 |
-| **15** | *(Opcional)* **Módulo Mini-UPS `5 V / 2 A` + Célula `18650`** | 0–1 | Módulo pronto com proteção BMS + 1 célula `18650` protegida (mantém ligado em quedas de luz; dispensável pois a CYD é offline-first) | *(Opcional: R\$ 30,00)* |
-| **16** | *(Opcional)* **2× Conectores WAGO `221-415` (5 vias)** | 0–2 | Facilita unir todos os fios `+5V` e `GND` dentro da base sem precisar fazer emenda soldada múltipla | *(Opcional: R\$ 10,00)* |
+Os valores abaixo consideram o aproveitamento integral dos itens da Tabela 1.1 do Kit GE1 da escola (capacitores `470 µF` e `100 nF`, LEDs `5 mm`, `BC547`, resistores `220 Ω`/`150 Ω`/`1 kΩ`/`100 Ω`, buzzer passivo e multímetro `DT830B`).
 
-> [!NOTE]
-> **Nota importante sobre o kit de parafusos M3:** O guia resumido lista um pacote simplificado de `20× M3×10 + 8× M3×12`. Ao auditar milimetricamente a profundidade dos furos cegos do modelo 3D (`hardware/3d/gerar_stl.py`), confirmamos que **os 4 furos da CYD têm apenas `3,7 mm` de profundidade** (`+ 1,6 mm` da placa = `5,3 mm` máx.). Portanto:
-> - **Kit ideal (recomendado acima):** `4× M3×6 mm` (+ 4 arruelas M3), `8× M3×8 mm`, `12× M3×12 mm` e `4× M3×14 mm` (+ `16` porcas M3 usadas + `4` reservas).
-> - **Se você já comprou apenas `M3×10` e `M3×12`:** na CYD, coloque **3–4 arruelas M3** (ou espaçador plástico de `4,5 mm`) sob a cabeça do `M3×10` (ou compre 4 parafusos `M3×5`/`M3×6` avulsos por R\$ 1); na Tampa `06`, use 1 arruela sob o `M3×10`. **Nunca force um parafuso que chegou no fundo do plástico!**
+| # | Item | Especificação Técnica | Qtd | Custo Unit. Est. | Subtotal |
+| :---: | :--- | :--- | :---: | :---: | :---: |
+| B1 | **Fonte USB-C 5 V / 3 A** | Certificada INMETRO, saída regulada `5,0 V / 3,0 A` + cabo USB-C robusto | 1 | R\$ 30,00 | R\$ 30,00 |
+| B2 | **Conector USB-C fêmea de painel** | Placa breakout com resistores `Rd = 5,1 kΩ` em `CC1`/`CC2` (4 ou 6 terminais) | 1 | R\$ 6,00 | R\$ 6,00 |
+| B3 | **Kit de proteção 5 V** | `1× Polyfuse PTC 2,0 A` (radial `6–16 V`), `1× TVS SMBJ5.0A` unidirecional, `1× placa perfurada 3 × 3 cm` (passo `2,54 mm`) | 1 | R\$ 8,00 | R\$ 8,00 |
+| B4 | **Pilha primária de lítio CR2032** | `3,0 V` não recarregável (instalar no `DS3231` somente após remover `R4`) | 1 | R\$ 4,00 | R\$ 4,00 |
+| B5 | **Cabos JST 1.25 mm (MX1.25)** | `3×` cabos de 4 vias (`P1`, `CN1`, `P3`) + `1×` cabo de 2 vias (`SPK`) | 4 | R\$ 3,00 | R\$ 12,00 |
+| B6 | **Fios flexíveis e isolamento** | `1 m` fio `22 AWG` vermelho, `1 m` preto (`22 AWG`), `1 m` amarelo (`24–26 AWG`), `1 m` laranja/azul/roxo/verde (`26 AWG`) + tubo termo-retrátil `Ø2–3 mm` + fita isolante + dupla-face VHB | 1 kit | R\$ 12,00 | R\$ 12,00 |
+| B7 | **Fixadores mecânicos M3** | `4× M3×6 mm` + `4× arruela M3`, `8× M3×8 mm`, `12× M3×12 mm`, `4× M3×14 mm` + `16× porca sextavada M3` (total: 28 parafusos + 16 porcas) | 1 kit | R\$ 12,00 | R\$ 12,00 |
+| B8 | **Estabilidade e lastro** | `4×` pés autoadesivos de silicone `Ø12 mm` + lastro metálico `~500 g` (porcas grandes, arruelas ou barra de aço isolada em fita/EVA) | 1 kit | R\$ 10,00 | R\$ 10,00 |
+| B9 | **Filamento para impressão 3D** | `~292 g` de **PETG** (recomendado pela estabilidade térmica) ou PLA escuro fosco na Base 01 | 292 g | R\$ 85/kg | R\$ 25,00 |
+| — | **Total de insumos externos (configuração padrão com Kit GE1)** | — | — | — | **~R\$ 119,00** |
 
-### 3.3 Resumo Financeiro Estimado (Orçamento Unitário e Rede DF)
+**Itens opcionais de melhoria (não obrigatórios para o funcionamento completo):**
 
-| Cenário | Custo por 1 Totem | Custo p/ 18 Totens (15 Escolas DF + UnB + 2 Reservas) |
-| :--- | :---: | :---: |
-| **A. Usando as 4 placas já disponíveis no Lab UnB** *(itens 1 a 14, sem Mini-UPS)* | **~R\$ 126,00** | **~R\$ 2.268,00** *(com desconto de lote cai p/ ~R\$ 1.900)* |
-| **B. Comprando TUDO do zero (incluindo CYD, S3-CAM, PN532 e DS3231 novos)** | **~R\$ 319,00 – R\$ 386,00** | **~R\$ 5.742,00 – R\$ 6.948,00** |
-| **C. Acréscimo se incluir Mini-UPS 5V/2A + célula 18650** | `+ R$ 30,00` | `+ R$ 540,00` |
+| Opção | Componente | Aplicação | Estimativa |
+| :--- | :--- | :--- | :---: |
+| **Opcional 1** | Mini Alto-Falante `8 Ω / 0,5 W` (`Ø24 mm`) | Substitui o buzzer passivo da Caixa 1 encaixando diretamente no anel `Ø24,6 mm` da Tampa 06 (mesmo conector `SPK`, sem resistor em série). | ~R\$ 6,00 |
+| **Opcional 2** | `2×` Conectores de emenda rápida `WAGO 221-415` (5 vias) | Substitui a soldagem direta dos 6 fios de saída na placa de proteção `5 V`, tornando a manutenção modular. | ~R\$ 8,00 |
+| **Opcional 3** | Módulo Mini-UPS `5 V / 2 A` pronto (célula 18650 protegida) | Instalado na Baia Traseira (Peça 01) entre o TVS e os 3 ramos de saída; mantém operação contínua em quedas breves de energia. | ~R\$ 30,00 |
+| **Opcional 4** | Regulador `AMS1117-3.3` externo (módulo pronto) | Necessário exclusivamente se o lote do módulo `PN532` falhar no teste de tensão I2C (`> 3,50 V` em `SDA`/`SCL`). | ~R\$ 4,00 |
 
-### 3.4 Ferramentas e Consumíveis de Bancada (Necessários para Montar)
-- **Ferro de solda** `30–60 W` com ponta fina + suporte + esponja úmida/latão;
-- **Fio de estanho `60/40`** diâmetro `0,8 mm` com fluxo interno (resina) + malha dessoldadora ou sugador de solda;
-- **Multímetro digital** básico (com escala `20V DC` e `Continuidade/BIP`);
-- **Chave Philips PH1** (ou **Allen `2,5 mm`** se os parafusos M3 forem cabeça cilíndrica sextavada);
-- **Alicate de corte rente** (alicate de bico fino para segurar porcas e fios) + **descascador de fios** (ou tesoura/estilete com cuidado);
-- **Tubo termo-retrátil** `Ø2 mm` e `Ø3 mm` (`~30 cm`), **fita isolante preta**, **fita dupla-face espumada VHB** (`3M` ou similar) e **pistola de cola quente** (opcional, para 1 gota de travamento no alto-falante e nos LEDs);
-- **Óculos de proteção** (ao cortar terminais de componentes e ao remover `R4` do DS3231).
+### 2.3 Ferramentas de Bancada Necessárias
 
----
-
-## 4. Mapa Completo de Solda: Onde Precisa Soldar vs. Onde Apenas Plugar
-
-Esta é a lista **exata e definitiva** de todos os pontos onde você vai usar o ferro de solda — não existe nenhum ponto escondido!
-
-### 🔥 ONDE PRECISA SOLDAR (6 Pontos no Total)
-
-| Ponto | Onde fica | O que fazer com o ferro de solda | Dificuldade | Existe alternativa sem solda? |
-| :-: | :--- | :--- | :---: | :--- |
-| **🔥 S1** | **Módulo RTC `DS3231 ZS-042`** *(Bancada)* | **DESSOLDAR / REMOVER** o resistor SMD **`R4` (`201` = 200 Ω)** ou o diodo de vidro laranja **`D1` (`1N4148`)** | Fácil (10 s) | **SIM:** cortar/quebrar o corpo de `R4` ou `D1` com cuidado usando alicate de corte fino (e confirmar `0,00 V` no multímetro!) |
-| **🔥 S2** | **Placa de Proteção 5 V (`3×3 cm`)** *(Base)* | Soldar `USB-C fêmea` (2 fios `VBUS`/`GND`), `PTC 2,0 A`, `TVS SMBJ5.0A`, `Cap 470 µF`, `Cap 100 nF` e fios de saída `+5V_SYS`/`GND` | Média | Parcial: a proteção deve ser soldada na plaquinha; a distribuição dos 3 ramos de saída pode usar **2× conectores WAGO `221-415`** |
-| **🔥 S3** | **Barra de pinos / fios do `PN532 V3`** *(Painel)* | O PN532 geralmente vem com a barra de 4 pinos solta na embalagem: soldar a barra nos 4 furos **`GND / VCC / SDA / SCL`** (ou soldar os 4 fios direto nos furos — ocupa ainda menos espaço!) | Fácil | **NÃO** (fios apenas encaixados sem solda dão mau contato!) |
-| **🔥 S4** | **Emendas em "Y" dos cabos JST da CYD** *(Painel e Base)* | Os cabos JST `1.25 mm` vêm com pontas soltas. Soldar e cobrir com termo-retrátil: (a) derivação em Y de `SDA` e `SCL` (`CN1 → DS3231 + PN532`); (b) emenda do fio `UART Amarelo` (`S3 TX → CYD P3 IO35`); (c) conexão de `P1` (`VIN`/`GND`) ao `+5V_SYS`/`GND` | Fácil | Parcial: se o `DS3231` e o `PN532` tiverem barra de pinos soldada, pode usar conectores Dupont fêmea na ponta dos módulos, mas **a derivação em Y e as emendas do JST precisam de solda + termo-retrátil** (ou WAGO na base) |
-| **🔥 S5** | **Filtro local na ponta da `ESP32-S3`** *(Cabeçote S3)* | Soldar **`Cap 470 µF / 16 V`** + **`Cap 100 nF (104)`** em paralelo nos fios `+5V` e `GND` bem próximo à entrada da ESP32-S3 (e soldar os fios nos pinos `5V`, `GND`, `GPIO 1`, `GPIO 2` da S3 se a placa não tiver conectores Dupont travados) | Média | Parcial: os capacitores devem ser soldados; se a S3 já tiver pinos machos, os fios podem terminar em Dupont fêmea bem travado com termo-retrátil |
-| **🔥 S6** | **2× LEDs Brancos `5 mm` + 2× Resistores `150 Ω`** *(Cabeçote S3)* | Soldar `1 resistor 150 Ω` na perna longa (`+`) de cada LED, unir os dois lados livres dos resistores no fio **Verde** (`GPIO 2`) e unir as duas pernas curtas (`-`) no fio **Preto** (`GND`), isolando tudo com termo-retrátil | Fácil | **NÃO** (o espaço interno do cabeçote exige ligações firmes e isoladas) |
-
-### 🔌 ONDE NÃO PRECISA SOLDAR (100% Encaixe / Plug-and-Play)
-1. **Conectar os 4 plugues JST `1.25 mm` na traseira da CYD (`P1`, `CN1`, `P3`, `SPK`)** — apenas encaixar até dar clique.
-2. **Encaixar o cabo flat da câmera `OV2640` no conector FPC da `ESP32-S3`** — abrir a trava preta, inserir o flat e fechar a trava.
-3. **Configurar as chaves DIP do `PN532`** — empurrar com a ponta de uma caneta (`1=ON`, `2=OFF`).
-4. **Encaixar a pilha `CR2032` no `DS3231`** — somente após remover `R4` e confirmar `0,00 V`!
-5. **Plugar a fonte externa `5 V / 3 A` USB-C** na traseira da base.
-6. **Toda a montagem mecânica das 7 peças 3D** — 100% parafusos M3 e porcas M3 comuns encaixadas com a mão (sem ferro de solda para insertos!).
-
----
-
-## 5. Guia de Corte e Cores dos Fios (Prepare Antes de Montar)
-
-Corte e separe todos os fios abaixo **antes de começar**. Seguir este padrão de cores evita qualquer confusão na hora de ligar!
-
-| Cor do Fio | Sinal / Função | Bitola | Comprimento p/ Cortar | De Onde → Para Onde |
-| :--- | :--- | :---: | :---: | :--- |
-| 🔴 **Vermelho** | `+5V_SYS` (Mastro) | `22 AWG` | **`45 cm`** *(trançar com Preto)* | Placa Proteção (Base) → Duto Pedestal → Canaleta Braço → `ESP32-S3 5V` |
-| ⚫ **Preto** | `GND` (Mastro) | `22 AWG` | **`45 cm`** *(trançar com Vermelho)* | Placa Proteção (Base) → Duto Pedestal → Canaleta Braço → `ESP32-S3 GND` |
-| 🟡 **Amarelo** | `UART TX → RX` (`115200 bps`) | `24–26 AWG` | **`58 cm`** *(inteiriço!)* | `ESP32-S3 GPIO 1` (ou `43` XIAO) → Canaleta → Pedestal → Base → Rasgo Painel → `CYD P3 IO35` |
-| 🔴 **Vermelho** | `+5V_SYS` (CYD `P1`) | `22 AWG` | **`15 cm`** | Placa Proteção (Base) → Rasgo Painel `20×16` → `CYD P1 VIN` |
-| ⚫ **Preto** | `GND` (CYD `P1` e `P3`) | `22 AWG` | **`15 cm`** | Placa Proteção (Base) → Rasgo Painel `20×16` → `CYD P1 GND` (+ derivação p/ `P3 GND`) |
-| 🔴 **Vermelho** | `+5V_SYS` (`PN532 VCC`) | `24 AWG` | **`20 cm`** | Placa Proteção (Base) → Rasgo Painel `20×16` → `PN532 VCC` |
-| ⚫ **Preto** | `GND` (`PN532 GND`) | `24 AWG` | **`20 cm`** | Placa Proteção (Base) → Rasgo Painel `20×16` → `PN532 GND` |
-| 🟠 **Laranja** | `+3,3V` (**SÓ DS3231!**) | `24–26 AWG` | **`4 cm`** *(curto!)* | `CYD CN1 3V3` → `DS3231 VCC` (**NUNCA ligar no PN532!**) |
-| 🔵 **Azul** | `I2C SDA` (`IO27`) | `24–26 AWG` | **`4 cm` + `6 cm`** *(Y `< 7 cm`)* | `CYD CN1 IO27` → `DS3231 SDA` + `PN532 SDA/TXD` |
-| 🟣 **Roxo** | `I2C SCL` (`IO22`) | `24–26 AWG` | **`4 cm` + `6 cm`** *(Y `< 7 cm`)* | `CYD CN1 IO22` → `DS3231 SCL` + `PN532 SCL/RXD` |
-| ⚫ **Preto** | `I2C GND` (DS3231) | `24–26 AWG` | **`4 cm`** | `CYD CN1 GND` → `DS3231 GND` |
-| 🟢 **Verde** | `LED Iluminação` (`IO2`) | `24–26 AWG` | **`6 cm`** | `ESP32-S3 GPIO 2` → 2× Resistores `150 Ω` → Ânodos (`+`) dos 2 LEDs 5 mm |
-| ⚫ **Preto** | `LED GND` | `24–26 AWG` | **`6 cm`** | Cátodos (`-`) dos 2 LEDs 5 mm → `ESP32-S3 GND` |
-| ⚪ **Par 2 vias** | `Áudio SPK` (`IO26`) | `26 AWG` | **`10 cm`** *(já vem no speaker)* | `CYD SPK` (JST 2 vias) → Mini Alto-Falante `8 Ω` na Tampa Traseira `06` |
-
-> **Por que trançar o Vermelho e o Preto de `45 cm` do mastro?** Pegue as duas pontas e enrole um fio no outro (como uma trança de 2 pernas, ~1 volta a cada 1,5 cm). Isso reduz ruído elétrico ao longo dos `42 cm` de subida até a câmera e deixa o chicote super organizado para passar na canaleta!
-
----
-
-## 6. Etapa 1 — Preparação Obrigatória de Segurança na Bancada (DS3231 e PN532)
-
-> [!CAUTION]
-> **NÃO PULE ESTA ETAPA!** Antes de energizar qualquer placa ou encaixar a pilha moeda, execute as **2 regras obrigatórias de segurança** ilustradas na **Figura 03**.
-
-![Preparação Obrigatória de Segurança — DS3231 e PN532](img/montagem/03_seguranca_ds3231_r4_e_pn532.png)
-
-### Passo 1.1 — Modificar o Módulo Relógio `DS3231 (ZS-042)` (🔥 Ponto de Solda S1)
-1. **Localize o circuito carregador na plaquinha azul:** olhando o lado dos chips (oposto ao suporte da pilha), procure o pequeno cilindro de vidro laranja marcado **`D1` (`1N4148`)** e o minúsculo retângulo preto logo abaixo dele marcado **`R4`** (com o número **`201`** escrito em cima, que significa `200 Ω`).
-2. **Remova `R4` OU `D1` (basta remover UM dos dois — remover `R4` é mais fácil):**
-   - *Com ferro de solda:* aqueça um lado de `R4` com um pouquinho de estanho e empurre lateralmente alternando entre as duas pontas até ele soltar por completo. Limpe eventuais respingos de estanho.
-   - *Sem ferro de solda (alternativa):* usando óculos de proteção e um alicate de corte fino, pince o meio do corpo de `R4` (ou do diodo `D1`) e rompa-o cuidadosamente sem arranhar as trilhas vizinhas.
-3. **Teste obrigatório SEM a pilha `CR2032`:**
-   - Deixe o suporte da pilha **VAZIO**.
-   - Encoste `3,3 V` (ou provisoriamente a saída `3V3` de uma placa ligada no USB) nos pinos `VCC` e `GND` do `DS3231`.
-   - Coloque o multímetro na escala **`20 V⎓` (DC)** e encoste a ponta preta no fundo metálico do suporte da pilha e a ponta vermelha na presilha superior lateral.
-   - **Resultado obrigatório:** o visor deve marcar **`0,00 V`** (aceito até `0,02 V`). Se marcar `~2,5 V` a `3,3 V`, você removeu o componente errado — **NÃO coloque a pilha!**
-4. **Encaixe a pilha `CR2032`:** desligue os fios de teste e deslize a pilha `CR2032` nova com a **face lisa grande (`+`) virada PARA CIMA** (voltada para fora do suporte).
-
-### Passo 1.2 — Configurar e Validar o Leitor NFC `PN532 V3 Red` (🔥 Ponto de Solda S3)
-1. **Solde a conexão de 4 vias (se vier solta):** na borda inferior da plaquinha vermelha existe uma fileira de 4 furos marcados **`GND`, `VCC`, `SDA`, `SCL`** (ao lado da tabela de modos I2C/SPI/HSU). Solde a barra de 4 pinos que acompanha o módulo (virada para trás da placa, oposta à antena!) **OU** solde diretamente os 4 fios nos furos (mais compacto e confiável).
-2. **Configure as 2 chaves brancas (DIP Switch) para Modo I2C:** com a ponta de uma caneta, deslize as chavinhas vermelha/branca exatamente assim:
-   - **Chave `1` (`SEL0` / `SET0`) → `ON` (`1`, para cima)**
-   - **Chave `2` (`SEL1` / `SET1`) → `OFF` (`0`, para baixo)**
-   - *(Confira a tabelinha impressa em branco na própria placa vermelha: `I2C: SEL0=1, SEL1=0`.)*
-3. **Teste obrigatório de nível lógico (`≤ 3,4 V`):**
-   - Com o PN532 **ainda desconectado da CYD**, alimente **somente** `VCC` em `+5V` e `GND` em `GND`. (O LED vermelho `PWR` da placa vai acender.)
-   - Coloque o multímetro em **`20 V⎓` (DC)**, ponta preta no `GND`, e meça a tensão no pino **`SDA`** e depois no pino **`SCL`**.
-   - **Se medir `≤ 3,4 V` (normal: `3,20 V` a `3,35 V`):** ✅ **APROVADO!** Seu módulo é compatível com o padrão Elechouse V3 e pode ser ligado em `+5V_SYS` e nos pinos `IO27`/`IO22` da CYD.
-   - **Se medir `> 3,5 V` (ex.: `4,8 V`):** ⛔ **PARE!** Esse lote específico de clone tem pull-ups em 5 V que danificam o ESP32. Compre um mini módulo regulador **`AMS1117-3.3`** (R\$ 3) para alimentar o `VCC` do PN532 em `3,3 V` a partir do `+5V_SYS` — **jamais** puxe `3V3` da CYD para o PN532!
-
----
-
-## 7. Etapa 2 — Soldagem da Placa de Proteção e Distribuição 5 V
-
-Esta plaquinha pequena (`3 × 3 cm`) fica escondida na baia traseira da Base (`Peça 01`). Ela é o "escudo" do totem: impede que um curto-circuito, uma fonte defeituosa ou os picos de rádio Wi-Fi/NFC reiniciem ou queimem as placas.
-
-![Placa de Proteção e Distribuição 5 V — Esquema e Montagem em Placa Perfurada](img/montagem/04_placa_protecao_energia_5v.png)
-
-### Passo a Passo de Soldagem (🔥 Ponto de Solda S2)
-1. **Prepare a plaquinha perfurada (`3 × 3 cm`, mínimo 10×10 furos):** observe que de um lado ela é lisa (lado dos componentes) e do outro tem bolinhas de cobre (lado da solda). Todos os componentes entram pelo lado liso e são soldados por baixo!
-2. **Solde o Conector USB-C Fêmea de Painel:**
-   - Confirme que seu breakout USB-C possui os **2 resistores minúsculos `Rd = 5,1 kΩ`** nos pinos `CC1`/`CC2` (quase todas as plaquinhas USB-C fêmea 2-pinos/4-pinos vendidas como "USB-C 5V Power Breakout" já vêm com eles).
-   - Solde um fio **Vermelho (`22 AWG`, `6 cm`)** em **`VBUS` (`+5V`)** e um fio **Preto (`22 AWG`, `6 cm`)** em **`GND`** do conector USB-C.
-   - Passe o fio Vermelho no furo de entrada superior-esquerdo da plaquinha perfurada e o fio Preto na linha inferior (`TRILHO GND`).
-3. **Solde o `Polyfuse PTC 2,0 A` em SÉRIE no `+5V`:**
-   - Uma perna do PTC vai soldada junto ao fio `+5V` que veio do USB-C.
-   - A outra perna do PTC inaugura o **`TRILHO +5V_SYS`** (uma linha horizontal de 6 a 7 furos unidos por baixo com uma trilha de estanho ou um pedaço de perna de resistor dobrada!).
-4. **Solde o Diodo TVS `SMBJ5.0A` em PARALELO (`+5V_SYS` ↔ `GND`):**
-   - ⚠️ **POLARIDADE CRÍTICA:** verifique a **faixa prateada/branca** marcada em uma das extremidades do diodo TVS!
-   - A extremidade **COM FAIXA** vai soldada no **`TRILHO +5V_SYS`**.
-   - A extremidade **SEM FAIXA** vai soldada no **`TRILHO GND`**.
-   - *(Dica p/ iniciantes: o `SMBJ5.0A` é SMD pequeno — você pode dobrar duas pontinhas de fio rígido ou sobras de pernas de resistor nos terminais dele para encaixar nos furos, ou usar o equivalente com pernas longas **`P6KE6.8A`**.)*
-5. **Solde os Capacitores de Filtro em PARALELO (`+5V_SYS` ↔ `GND`):**
-   - **Capacitor Eletrolítico `470 µF / 16 V`:** ⚠️ **POLARIDADE CRÍTICA!** Perna longa (`+`) vai no **`TRILHO +5V_SYS`**; perna curta (lado da **faixa branca `- - -`**) vai no **`TRILHO GND`**.
-   - **Capacitor Cerâmico `100 nF` (`104`):** sem polaridade — uma perna no **`+5V_SYS`** e outra no **`GND`**.
-6. *(Opcional)* **Se for usar o Módulo `Mini-UPS 5 V / 2 A`:**
-   - Ligue a saída logo após o `TVS SMBJ5.0A` nos bornes `IN+` e `IN-` do Mini-UPS.
-   - Use `OUT+` e `OUT-` do Mini-UPS como os barramentos `+5V_SYS` e `GND` que alimentam os 3 ramos abaixo.
-7. **Prepare as 3 Saídas em Estrela (ou use 2 conectores `WAGO 221-415`):**
-   - Do **`TRILHO +5V_SYS`** e do **`TRILHO GND`** sairão 3 pares de fios:
-     1. Par **CYD `P1`** (`22 AWG`, `15 cm`)
-     2. Par **PN532 `VCC/GND`** (`24 AWG`, `20 cm`)
-     3. Par **ESP32-S3 Mastro** (`22 AWG` trançado, `45 cm`)
-   - 💡 **Dica de ouro para iniciantes:** em vez de soldar 6 fios grossos na plaquinha, solde apenas **1 fio vermelho (`8 cm`)** na saída `+5V_SYS` e **1 fio preto (`8 cm`)** na saída `GND`, e conecte cada um em um **conector de alavanca `WAGO 221-415` (5 vias)**! Depois basta levantar a alavanca, encaixar os fios da CYD, do PN532 e da S3 e abaixar a alavanca — zero solda apertada dentro da base e manutenção em 10 segundos!
-8. **Teste a Placa de Proteção ANTES de seguir em frente:**
-   - **Com a fonte DESLIGADA:** multímetro em **BIP** entre `+5V_SYS` e `GND`. Deve dar no máximo 1 bipe rapidinho (capacitor carregando) e ficar em silêncio (`OL` / `1`). Se apitar sem parar, **você inverteu o TVS ou fechou uma ponte de solda!**
-   - **Ligue a fonte `5 V / 3 A` no USB-C:** multímetro em **`20 V⎓`** entre `+5V_SYS` e `GND`. Deve marcar **`4,85 V` a `5,15 V`**. Desligue a fonte e cubra o verso soldado da plaquinha com **fita isolante**!
-
----
-
-## 8. Etapa 3 — Pinagem Exata das Placas e Montagem dos Chicotes
-
-Antes de enfiar qualquer placa dentro da carcaça 3D, estude a **Figura 05** (pinagem detalhada das duas placas) e a **Figura 06** (mapa completo do totem inteiro).
-
-![Pinagem Exata das Placas CYD 2.8" e ESP32-S3-CAM](img/montagem/05_pinagem_placas_cyd_e_s3.png)
-
-### 8.1 Pinagem Exata da CYD (`ESP32-2432S028R`) — 4 Conectores JST `1.25 mm`
-
-> [!WARNING]
-> **CONFIRA SEMPRE A SERIGRAFIA DOS CABOS JST `1.25 mm`!** Cabos JST prontos comprados na internet costumam vir com cores aleatórias (às vezes o fio vermelho cai no `GND`!). **Nunca confie na cor de fábrica do cabo JST** — plugue o conector vazio na CYD, leia o nome impresso em branco na placa amarela ao lado de cada pino (`GND`, `IO22`, `IO27`, `3V3`, etc.) e confirme `3V3` e `GND` com o multímetro!
-
-#### A. Conector `P1` (4 pinos JST `1.25 mm` — Alimentação Principal da CYD)
-| Pino na CYD (`P1`) | Cor no Nosso Padrão | Onde Conectar | Observação |
-| :--- | :---: | :--- | :--- |
-| **`VIN` (`5V`)** | 🔴 Vermelho (`22 AWG`) | Trilho `+5V_SYS` (Placa Proteção) | Alimentação `5,0 V` da CYD |
-| **`GND`** | ⚫ Preto (`22 AWG`) | Trilho `GND` (Placa Proteção) | Terra comum |
-| `TX` (`IO1`) | — | **NÃO LIGAR** | Cortar curto e isolar ponta com termo-retrátil! |
-| `RX` (`IO3`) | — | **NÃO LIGAR** | Cortar curto e isolar ponta com termo-retrátil! |
-
-#### B. Conector `CN1` (4 pinos JST `1.25 mm` — Barramento I2C `50 kHz`, cabo `< 7 cm`)
-| Pino na CYD (`CN1`) | Cor no Nosso Padrão | `DS3231` (sem `R4`!) | `PN532 V3 Red` (DIP `1`/`0`) | Regra de Ouro |
-| :--- | :---: | :---: | :---: | :--- |
-| **`3V3`** | 🟠 Laranja | **`VCC`** (`~4 mA`) | ⛔ **NÃO LIGAR AQUI!** | Alimenta **APENAS** o DS3231 |
-| **`IO27`** | 🔵 Azul | **`SDA`** | **`SDA / TXD`** | Emenda em Y soldada (`< 7 cm` total) |
-| **`IO22`** | 🟣 Roxo | **`SCL`** | **`SCL / RXD`** | Emenda em Y soldada (`< 7 cm` total) |
-| **`GND`** | ⚫ Preto | **`GND`** | **`GND`** | Referência comum |
-| *(Trilho `+5V_SYS`)* | 🔴 Vermelho | — | **`VCC`** *(vem da Base!)* | Garante alcance máximo NFC sem aquecer a CYD |
-
-#### C. Conector `P3` (4 pinos JST `1.25 mm` — Recepção Serial da Câmera S3)
-| Pino na CYD (`P3`) | Cor no Nosso Padrão | Origem na `ESP32-S3-CAM` | Observação |
-| :--- | :---: | :--- | :--- |
-| **`IO35`** (`Serial2 RX`) | 🟡 Amarelo (`24–26 AWG`) | **`GPIO 1`** *(Freenove/N16R8/EYE)* ou **`GPIO 43 (D6)`** *(XIAO)* | Único fio de dados da câmera (`115200 8N1`) |
-| **`GND`** | ⚫ Preto | **`GND`** comum | Unir ao GND do chicote da base |
-| `IO22` | — | **NÃO LIGAR** *(já está em `CN1`!)* | Isolar ponta com termo-retrátil! |
-| `IO21` | — | **NÃO LIGAR** *(é o backlight da tela!)* | Isolar ponta com termo-retrátil! |
-
-#### D. Conector `SPK` / `P4` (2 pinos JST `1.25 mm` — Alto-Falante)
-| Pino na CYD (`SPK`) | Componente | Observação |
+| Ferramenta | Disponibilidade | Finalidade na Montagem |
 | :--- | :--- | :--- |
-| **2 pinos (`IO26` via amp `SC8002B`)** | Mini Alto-Falante `8 Ω / 0,5 W` (`Ø24 mm`) | Plug-and-play (sem polaridade rígida; cabo de `~10 cm`) |
+| Multímetro digital `DT830B` | **Incluso no Kit GE1 (Caixa 3)** | Testes de continuidade, conferência de resistores, validação `0,00 V` no DS3231, `≤ 3,40 V` no PN532 e `4,85–5,15 V` no trilho principal. |
+| Alicate de corte ESD, alicate de bico e pinças ESD | **Incluso no Kit GE1 (Caixa 3)** | Corte rente de terminais, remoção de `R4`, encaixe de porcas M3 cativas e manuseio de peças pequenas. |
+| Protoboard `400/830` pts + jumpers | **Incluso no Kit GE1 (Caixa 3)** | Testes elétricos isolados antes da integração no gabinete 3D. |
+| Ferro de solda (`30–60 W`, `~330 °C`), estanho `60/40` c/ núcleo de fluxo e esponja metálica | Laboratório / aquisição local | Execução dos 6 pontos de solda (`S1` a `S6`). |
+| Chave Phillips ou Allen compatível com cabeça dos parafusos M3 | Laboratório / aquisição local | Aperto controlado dos 28 parafusos M3. |
+| Cabo Micro-USB (dados) e cabo USB-C (dados) | Laboratório / aquisição local | Gravação inicial de firmware na CYD (Micro-USB) e na ESP32-S3 (USB-C). |
+| Lixa fina (grão `400` ou `600`) | Laboratório / aquisição local | Fosqueamento leve da cúpula dos 2 LEDs brancos da Caixa 1 para iluminação homogênea sem reflexo especular. |
 
 ---
 
-### 8.2 Pinagem Exata da Estação Óptica (`ESP32-S3-CAM`)
+## 3. Referência Estrutural 3D: Vista Explodida, Cortes Técnicos e Impressão FDM
 
-| Pino na `ESP32-S3` (Freenove / N16R8 / EYE) | Equivalente na `Seeed XIAO ESP32S3` | Cor no Nosso Padrão | Onde Conectar |
-| :--- | :--- | :---: | :--- |
-| **`5V`** | **`5V` (`VBUS`)** | 🔴 Vermelho (`22 AWG`) | Par trançado do mastro ← `+5V_SYS` (**+ Cap `470 µF` + `100 nF` locais!**) |
-| **`GND`** | **`GND`** | ⚫ Preto (`22 AWG`) | Par trançado do mastro ← `GND` comum + cátodos (`-`) dos 2 LEDs |
-| **`GPIO 1`** (`S3_UART_TX_PIN`) | **`GPIO 43` (pino `D6`)** | 🟡 Amarelo (`24–26 AWG`) | Desce pelo mastro e pela base → **`CYD P3 IO35`** |
-| **`GPIO 2`** (`S3_LED_ILLUM_PIN`) | **`GPIO 2` (pino `D1`)** | 🟢 Verde (`24–26 AWG`) | → **2× resistores `150 Ω`** em paralelo → **ânodos (`+`) dos 2 LEDs 5 mm** |
-| **`GPIO 0`** (`BOOT` onboard) | **`BOOT`** onboard | *(botão na placa)* | Segurar 3 s abre Wi-Fi temporário `DEX-CAM-CAL` (5 min) p/ foco |
-| **`GPIO 48`** (`WS2812` onboard) | **`GPIO 21`** (`LED` onboard) | *(LED na placa)* | Pisca verde ao ler QR; azul rápido em calibração; vermelho se erro de câmera |
+O gabinete 3D v2.0 é composto por **7 peças estruturais** validadas computacionalmente por `python -B hardware/3d/validar_3d.py` (`0` colisões nos 21 pares, `0` arestas não-manifold e `0,000 mm` de erro de alinhamento nos furos M3). Todas cabem em mesas de impressão a partir de `180 × 180 mm` e empregam **porcas sextavadas M3 cativas** (dispensando insertos térmicos de latão).
 
-> [!TIP]
-> **Dica prática sobre o brilho dos 2 LEDs brancos de 5 mm:**  
-> Na ligação padrão, cada LED branco recebe um resistor de **`150 Ω`** ligado ao **`GPIO 2` (`3,3 V`)** (consumo baixíssimo, `< 10 mA` total, 100% seguro para o pino do ESP32-S3). Como LEDs brancos têm queda típica de `2,8–3,1 V`, se o seu lote específico de LED branco ficar fraco em `3,3 V` (acontece com LEDs de `Vf ≈ 3,2 V`), você tem duas saídas simples:
-> 1. **Solução mais simples (0 peças extras):** solde a entrada dos 2 resistores de `150 Ω` diretamente no pino **`5V`** da ESP32-S3 (em vez de `GPIO 2`) — os LEDs ficarão sempre acesos enquanto o totem estiver ligado, puxando apenas `~13 mA` cada (`26 mA` total) com brilho uniforme ideal!
-> 2. **Solução com controle por `GPIO 2` em 5 V:** use um transistor NPN baratinho (`BC547` ou `2N2222`, R\$ 0,50) com resistor de `1 kΩ` na base (`GPIO 2`) chaveando o lado negativo dos LEDs alimentados pelos `5 V` + `150 Ω`.
+![Vista Explodida das 7 Peças 3D e Tabela de Fatiamento FDM](img/montagem/02_vista_explodida_7_pecas.png)
+*Prancha 02 — Vista explodida real das 7 peças (`01` a `07`) e parâmetros de orientação, suportes e massa estimada para fatiamento FDM.*
 
----
+### 3.1 Parâmetros Obrigatórios de Fatiamento
 
-### 8.3 Diagrama Mestre de Fiação Completa (Imprima Esta Folha para Conferir na Bancada!)
+- **Material:** **PETG** (ou PETG-V0 / ABS-FR) preferencial no cabeçote S3 devido à estabilidade térmica em ambientes escolares quentes. Recomenda-se **cor escura fosca** (preto ou grafite) na `01_base_e_berco_qr.stl` para maximizar o contraste da etiqueta QR branca.
+- **Perfil de impressão:** altura de camada `0,20 mm`, `3` perímetros, preenchimento `20%` Gyroid, bico `0,4 mm`.
+- **Suportes:** **desabilitados (0%)** nas peças `01`, `03`, `04`, `05`, `06` e `07`. Habilitar **suporte em árvore (*tree support*, somente tocando a mesa)** exclusivamente na peça `02_painel_frontal_cyd_nfc.stl` (impressa com a face frontal inclinada a 35° apoiada sobre a mesa).
+- **Atenção:** o arquivo `totem_completo_montado.stl` destina-se apenas à visualização de conjunto e não deve ser impresso.
 
-![Diagrama Mestre de Fiação Completa — DEX0199 v2.0](img/montagem/06_diagrama_fiacao_completa.png)
+### 3.2 Cortes Técnicos Reais das Malhas STL (A-A, B-B e C-C)
 
-### 8.4 Montando os Chicotes de Bancada Antes de Encaixar no 3D (🔥 Pontos S4, S5 e S6)
-1. **Chicote I2C curto (`CN1 → DS3231 + PN532`, 🔥 S4):**
-   - Pegue o cabo JST `1.25 mm` de `CN1`. Corte os fios deixando **`4 cm`** a partir do plugue branco.
-   - Descasque `5 mm` da ponta dos 4 fios e **solde a derivação em Y**:
-     - Fio **`3V3` (Laranja)**: vai **somente** para o `VCC` do `DS3231` (`4 cm`).
-     - Fio **`IO27` (Azul)**: une em Y o `SDA` do `DS3231` (`4 cm`) + um fio de `6 cm` até o `SDA` do `PN532`.
-     - Fio **`IO22` (Roxo)**: une em Y o `SCL` do `DS3231` (`4 cm`) + um fio de `6 cm` até o `SCL` do `PN532`.
-     - Fio **`GND` (Preto)**: vai para o `GND` do `DS3231` (`4 cm`). *(O `PN532` receberá seu `GND` + `+5V_SYS` vindo da base!)*
-   - Cubra todas as emendas Y com **tubo termo-retrátil**.
-2. **Conjunto dos 2 LEDs + 2 Resistores `150 Ω` (🔥 S6):**
-   - Dobre ligeiramente as pernas de cada LED de `5 mm` (mantendo identificada a **perna longa `+`** e a **perna curta `-`**).
-   - Solde **1 resistor `150 Ω`** (Marrom-Verde-Marrom-Dourado) na **perna longa (`+`)** do LED 1, e o **outro resistor `150 Ω`** na **perna longa (`+`)** do LED 2. Corte o excesso de perna deixando ~`1 cm`.
-   - Solde um fio **Verde (`6 cm`)** unindo as pontas livres dos dois resistores (vai no `GPIO 2` da S3 — ou `5V` se desejar brilho máximo).
-   - Solde um fio **Preto (`6 cm`)** unindo as duas **pernas curtas (`-`)** dos LEDs (vai no `GND` da S3).
-   - **Obrigatório:** cubra os resistores e pernas expostas com **tubo termo-retrátil** para que nenhum metal encoste na placa da S3!
-3. **Filtro Local da ESP32-S3 (`470 µF + 100 nF`, 🔥 S5):**
-   - Na extremidade superior do par trançado (`45 cm`, Vermelho `+5V` + Preto `GND`), solde em paralelo o **2º capacitor `470 µF / 16 V`** (perna longa no Vermelho, **faixa branca `-` no Preto!**) e o **2º capacitor `100 nF` (`104`)**, bem pertinho (~`2 cm`) de onde os fios entram nos pinos `5V` e `GND` da ESP32-S3. Isole as pernas com termo-retrátil!
-   - *(Deixe para soldar/plugar a extremidade inferior do chicote do mastro na base APÓS passá-lo pelo tubo do mastro!)*
+Antes de iniciar a montagem elétrica e mecânica, inspecione os 3 cortes geométricos abaixo (gerados por fatiamento direto dos arquivos STL) para compreender com precisão as folgas internas, o roteamento dos dutos e as restrições de profundidade dos fixadores.
+
+![Corte A-A Longitudinal Real do Totem — Óptica e Dutos](img/montagem/03_corte_AA_longitudinal_totem.png)
+*Prancha 03 — Corte A-A longitudinal em dois planos reais: Seção A1 (`X = 58,0 mm`, eixo óptico de 175,0 mm, berço DS3231, alojamento de áudio e baias da base) e Seção A2 (`X = 17,0 mm`, percurso contínuo da fiação pelo duto 16×16 mm, canaleta 10×10 mm e portal da S3).*
+
+![Corte B-B Horizontal do Painel Frontal — Keep-Out NFC e Furo Cego CYD](img/montagem/04_corte_BB_painel_e_keepout.png)
+*Prancha 04 — Corte B-B horizontal (`Z <= 60,0 mm`) mostrando a distância livre de metal de 22,55 mm ao redor do PN532, a parede NFC lisa de 1,200 mm e o detalhamento ampliado da torre cega da CYD (profundidade útil total = 5,3 mm).*
+
+![Corte C-C Seção Óptica do Cabeçote ESP32-S3](img/montagem/05_corte_CC_cabecote_optico_s3.png)
+*Prancha 05 — Corte C-C frontal (`Y >= 33,0 mm`) do cabeçote óptico: colar OV2640 (`8,4 × 8,4 mm`), cone anti-vinhetamento a 45° (`Ø10 -> Ø18 mm`), túneis de LED a 45° e tabela de validação óptica VGA (`640×480` a `d = 175,0 mm`).*
 
 ---
 
-## 9. Etapa 4 — Montagem Física do Painel Frontal (Peças 02 e 06)
+## 4. Fundamentos Técnicos de Bancada: Componentes, Polaridade, Solda e DT830B
 
-Agora vamos juntar a eletrônica frontal dentro do gabinete 3D! Acompanhe passo a passo pela **Figura 07**.
+Esta seção serve como referência direta para operadores sem experiência prévia em eletrônica embarcada. Antes de aplicar calor com o ferro de solda ou energizar qualquer circuito, valide cada componente e a leitura do instrumento conforme a Prancha 06.
 
-![Montagem do Painel Frontal — Peças 02 e 06](img/montagem/07_montagem_painel_frontal_02_06.png)
+![Identificação de Componentes do Kit GE1, Polaridade, Solda e DT830B](img/montagem/06_componentes_kit_ge1_e_polaridade.png)
+*Prancha 06 — Identificação visual de resistores (Caixas 1 e 2), pinagem TO-92 do transistor BC547, polaridades críticas (LED, capacitor 470 µF, 100 nF e TVS SMBJ5.0A), critérios de aceitação de junta soldada e operação do multímetro DT830B (Caixa 3).*
 
-### Passo a Passo no Painel Frontal (`02_painel_frontal_cyd_nfc.stl` + `06_tampa_painel.stl`)
+### 4.1 Glossário Técnico Objetivo
 
-1. **Encaixe as 4 porcas M3 cativas ANTES de colocar qualquer placa!**
-   - Olhe para o piso interno da Peça `02`: existem **4 torres quadradas** (`9×9 mm`) com um bolso quadrado no topo (`5,6×5,6 mm`).
-   - Encaixe **4 porcas sextavadas M3** dentro desses 4 bolsos (empurre até ficarem rentes). *Dica: se alguma ficar soltinha, coloque 1 pedacinho minúsculo de fita crepe por cima ou 1 gotinha de supercola apenas na borda externa (nunca na rosca!).*
-2. **Fixe a tela CYD (`ESP32-2432S028R`) nas 4 torres inclinadas (`78 × 42 mm`):**
-   - Apoie a Peça `02` de face para baixo sobre um pano macio (para não riscar a tela).
-   - **Confira o lado certo:** a borda da CYD onde ficam a porta **Micro-USB, os botões `BOOT`/`RST` e o slot `microSD`** deve ficar voltada para as **2 janelas retangulares da parede esquerda (`X = 0`)**! A janela frontal assimétrica (`+5,3 mm`) se alinhará perfeitamente com a área ativa da tela.
-   - ⚠️ **CUIDADO COM OS PARAFUSOS DA CYD:** as 4 torres da CYD têm furos cegos de apenas **`3,7 mm`** de profundidade (`+ 1,6 mm` da placa = **`5,3 mm` no máximo**). Use **4× parafusos `M3 × 6 mm` com 1 arruela M3** (ou `M3 × 5 mm`). Aperte suavemente até encostar — **se você forçar um `M3×10 mm` aqui sem espaçador, vai varar a frente do painel!**
-3. **Encaixe o Leitor NFC `PN532 V3 Red` no bolso direito:**
-   - Deslize a placa vermelha (já com chaves DIP em `1 / 0` e fios/pinos soldados) dentro das guias plásticas do lado direito do painel, com a **face da antena espiral encostada na parede frontal lisa de `1,2 mm`**.
-   - **Mantenha a zona de *keep-out* (`22,5 mm` entre a CYD e o PN532) 100% livre de metal e de fios grossos!** Não cole fita metálica nem passe cabos por cima da antena.
-4. **Encaixe o Módulo Relógio `DS3231` (sem `R4`, com `CR2032`) no berço central:**
-   - Deslize o módulo azul verticalmente no berço em "U" no meio do piso interno (`X = 50,5..89,5`), deixando o **suporte da pilha `CR2032` virado PARA TRÁS (`+Y`, olhando para a tampa traseira)**! Assim, daqui a 3–5 anos, basta abrir a tampa traseira para trocar a pilha sem desmontar o totem.
-5. **Conecte os cabos internos da CYD e passe o chicote de descida:**
-   - Plugue o cabo **`CN1`** (I2C curto já ligado ao `DS3231` e ao `PN532`).
-   - Plugue o cabo **`P1`** (fios Vermelho `+5V` e Preto `GND` de `15 cm`, com `TX`/`RX` isolados).
-   - Plugue o cabo **`P3`** (fio Amarelo `IO35` + Preto `GND`, com `IO22`/`IO21` isolados).
-   - Passe os fios que descem para a base (**`P1 +5V/GND`**, **`PN532 +5V/GND`** e **`P3 IO35/GND`**) pelo **rasgo retangular `20 × 16 mm`** no piso inferior esquerdo do painel (bem embaixo da CYD).
-6. **Instale o Mini Alto-Falante na Tampa Traseira (`06_tampa_painel.stl`) e feche o Painel:**
-   - Encaixe o Mini Alto-Falante `8 Ω / Ø24 mm` dentro do anel redondo interno da Peça `06` (com a tela/membrana voltada para as frestas da grade acústica). Prenda com 2 gotinhas pequenas de cola quente na borda externa (nunca no cone!).
-   - Plugue o conector de 2 pinos do alto-falante no conector **`SPK` (`P4`)** da CYD (os `10 cm` de cabo permitem abrir a tampa como uma portinha).
-   - Aproxime a Tampa `06` das costas do Painel `02` verificando se nenhum fio está sendo esmagado. Note que os **2 dedos plásticos internos da Tampa `06`** encostam atrás da placa do `PN532`, travando-o automaticamente contra a parede frontal sem usar nenhum parafuso de metal!
-   - Feche a Tampa `06` com **4× parafusos `M3 × 8 mm`** (autorroscantes nos 4 bosses internos; todos ficam em `X > 42 mm`, totalmente fora da frente do mastro!).
+| Termo | Definição Operacional na Montagem |
+| :--- | :--- |
+| **`+5V_SYS`** | Barramento principal de `5,0 V` após o fusível rearmável (`PTC 2,0 A`) e o supressor (`TVS SMBJ5.0A`). Alimenta a CYD (`P1`), o PN532 (`VCC`), a ESP32-S3 (`5V`) e o circuito dos LEDs. |
+| **`GND` (0 V)** | Referência comum de potencial zero. Todos os módulos do totem devem compartilhar o mesmo `GND` para que os sinais digitais `I2C` e `UART` sejam interpretados corretamente. |
+| **`I2C` (`SDA` / `SCL`)** | Barramento serial síncrono de 2 fios (`50 kHz` no DEX0199) usado pela CYD (`CN1`) para conversar com o relógio `DS3231` (`0x68`) e o leitor NFC `PN532` (`0x24`). |
+| **`UART` (`TX` -> `RX`)** | Link serial assíncrono de 1 fio (`115200 bps 8N1`) que envia leituras QR e telemetria da ESP32-S3 (`GPIO 1`, ou `GPIO 43` na XIAO) para a CYD (`P3 / GPIO 35`). |
+| **Bitola `AWG`** | Padrão inverso de espessura de condutor: quanto menor o número, mais grosso o fio. Use **`22 AWG`** para força (`+5V_SYS` e `GND`) e **`24–26 AWG`** para sinais (`UART`, `I2C`, áudio). |
+| **Polaridade** | Componentes polarizados (`470 µF`, `TVS SMBJ5.0A`, `LED`, `BC547`, `CR2032`) possuem sentido elétrico obrigatório. Invertê-los causa curto-circuito ou dano permanente. |
 
----
+### 4.2 Conferência Obrigatória de Polaridade e Pinagem
 
-## 10. Etapa 5 — Montagem Física do Mastro e Cabeçote da Câmera (Peças 04, 03 e 07)
+1. **Capacitor Eletrolítico `470 µF / 25 V` (Caixa 1):** o terminal mais longo é o positivo (`+`, conectar em `+5V_SYS`); o terminal mais curto, alinhado com a faixa clara marcada com `- - -`, é o negativo (`-`, conectar em `GND`).
+2. **Diodo Supressor `TVS SMBJ5.0A`:** atenção à regra inversa em relação ao capacitor — a extremidade com a **faixa clara/prateada (cátodo)** deve ser conectada ao **`+5V_SYS`** e a extremidade sem faixa ao **`GND`**. Se montado invertido, conduz diretamente e fecha curto no barramento `5 V`.
+3. **Capacitor Cerâmico `100 nF` (marcado `104`, Caixa 1) e Resistores (`220 Ω`, `150 Ω`, `1 kΩ`, `100 Ω`):** componentes sem polaridade. Antes de soldar resistores da Caixa 2 (corpo azul, 5 faixas, tolerância 1%), confirme sempre o valor real na escala `2000 Ω` do `DT830B`.
+4. **Transistor NPN `BC547` (Caixa 1):** segurando o encapsulamento `TO-92` com a **face plana (inscrição `BC547`) voltada para o operador** e os terminais apontados para baixo, a sequência da esquerda para a direita é: **Pino 1 = Coletor (`C`)**, **Pino 2 = Base (`B`)**, **Pino 3 = Emissor (`E`)**.
+5. **LED Branco `5 mm` (Caixa 1):** terminal longo = **Ânodo (`+`)**; terminal curto (lado com chanfro plano na base da cápsula) = **Cátodo (`-`)**. Antes da montagem no cabeçote, passe levemente a lixa fina (`400–600`) na cúpula transparente até deixá-la fosca uniforme, eliminando pontos quentes de reflexo sobre etiquetas laminadas.
 
-Agora vamos montar a coluna traseira-esquerda e a cabeça óptica da câmera ESP32-S3! Acompanhe na **Figura 08**.
+### 4.3 Critério de Qualidade de Soldagem e Uso Seguro do DT830B
 
-![Montagem do Mastro, Pedestal e Cabeçote ESP32-S3](img/montagem/08_montagem_mastro_e_camera_03_04_07.png)
-
-### Passo a Passo no Mastro e Cabeçote (`04` + `03` + `07`)
-
-1. **Insira as 8 porcas M3 cativas no Pedestal (`04_pedestal_mastro.stl`):**
-   - O pedestal quadrado (`42 × 42 × 32 mm`) possui **8 rasgos laterais**: **4 embaixo** (`Z = 33 mm`, que receberão os parafusos vindos da Base) e **4 em cima** (`Z = 52 mm`, que receberão os parafusos vindos do Braço).
-   - Empurre **1 porca sextavada M3** até o fundo de cada um dos 8 rasgos (use um palito ou chave pequena para alinhar o furo da porca com o furo vertical).
-2. **Passe o chicote de 3 fios (`~45 cm`) pelo Pedestal e pelo Braço (`03_braco_camera_s3.stl`):**
-   - Pegue o chicote de 3 fios preparado na Etapa 3: **par trançado `22 AWG` (Vermelho `+5V` + Preto `GND`)** + **fio Amarelo `UART TX`** (`58 cm`).
-   - Passe a ponta superior (a que vai na S3, ainda sem a placa conectada para facilitar!) de baixo para cima pelo **duto central `16 × 16 mm`** do Pedestal `04`.
-   - Deixe `~12 cm` sobrando por baixo do pedestal (para chegar à placa de proteção dentro da base; o fio Amarelo deve sobrar `~20 cm` por baixo para alcançar o rasgo do painel!).
-   - Acomode os 3 fios subindo pela **canaleta aberta `10 × 10 mm`** na lateral interna/traseira da coluna do Braço `03`, dobrando no cotovelo horizontal e atravessando o **portal `10 × 10 mm`** para dentro da cavidade do cabeçote S3 (`66 × 38 × 26 mm`).
-   - Prenda os 3 fios firmemente dentro da canaleta usando **3 abraçadeiras de nylon (`2,5 mm`)** passadas pelos **3 pares de entalhes** da coluna (`Z = 95, 135 e 175 mm`). Corte as sobras das abraçadeiras rente!
-3. **Instale os 2 LEDs `5 mm` a `45°` no fundo do Cabeçote S3:**
-   - Dentro do cabeçote, observe os **2 furos inclinados a `45°`** (`Ø5,4 mm`), um à esquerda e outro à direita do colar central da câmera.
-   - Insira os 2 LEDs brancos difusos (já soldados aos 2 resistores `150 Ω` e isolados com termo-retrátil na Etapa 3) de cima para baixo nos 2 furos até a cúpula levemente apontar para o centro do Berço QR lá embaixo. Se ficarem frouxos, prenda por cima com 1 gotinha de cola quente.
-4. **Conecte a câmera `OV2640` e os fios na `ESP32-S3-CAM`:**
-   - **Cabo flat da câmera `OV2640`:** levante delicadamente a travinha preta do conector branco FPC na ESP32-S3 (nunca arranque!). Insira o cabo flat laranja até o batente (contatos metálicos virados para os pinos da placa) e abaixe a travinha preta até clicar.
-   - **Conecte/solde os fios na ESP32-S3** (com o filtro local `470 µF + 100 nF` já soldado na entrada `5V`/`GND`!):
-     - 🔴 Vermelho (`+5V` + polo `+` do `470 µF` + `100 nF`) → pino **`5V`** da S3
-     - ⚫ Preto (`GND` + faixa `-` do `470 µF` + `100 nF` + negativo dos LEDs) → pino **`GND`** da S3
-     - 🟡 Amarelo (`UART TX`) → pino **`GPIO 1`** *(ou **`GPIO 43 / D6`** na XIAO)*
-     - 🟢 Verde (resistores `150 Ω` dos 2 LEDs) → pino **`GPIO 2`** *(ou **`5V`** se preferir brilho máximo constante)*
-5. **Acomode a lente `OV2640` e a placa `ESP32-S3` dentro do cabeçote:**
-   - Encaixe o quadradinho preto da lente **`OV2640`** (`8 × 8 mm`) de cima para baixo dentro do **colar óptico quadrado (`8,4 × 8,4 mm`)** no centro do piso da cavidade, com a **lente apontando para baixo** através do cone `45°`! Ele apoia no degrau interno de `1 mm` sem cair.
-   - Acomode a placa `ESP32-S3` deitada sobre o espaço interno (`66 × 38 × 26 mm`) com a **porta USB-C e o botão `BOOT` voltados para a janela aberta na parede direita (`+X`)**! Verifique se você consegue encaixar um cabo USB-C e apertar `BOOT` com um palito ou dedo pela janela lateral.
-   - Acomode os capacitores locais `470 µF` e `100 nF` no cantinho esquerdo livre da cavidade (sem pressionar o cabo flat da câmera!).
-6. **Feche a Tampa Superior (`07_tampa_s3.stl`) e fixe o Braço no Pedestal:**
-   - Alinhe as 4 abas da Tampa `07` sobre as 4 abas externas do Cabeçote `03` e aperte **4× parafusos `M3 × 8 mm`** (autorroscantes, sem porca).
-   - Alinhe o flange inferior do Braço `03` (`42 × 42 mm`) sobre o topo do Pedestal `04` (com a canaleta de fios contínua com o duto central) e parafuse **por cima** usando **4× parafusos `M3 × 14 mm`** (ou `M3 × 12 mm`), rosqueando nas 4 porcas M3 superiores do Pedestal!
+- **Procedimento de junta:** mantenha a ponta do ferro limpa e estanhada (`~330 °C`). Encoste a ponta simultaneamente no terminal e na ilha de cobre por `1,5` a `2 s`, aplique o estanho sobre a junção (não diretamente sobre a ponta seca) até formar um **filete côncavo e brilhante**, retire o fio de estanho e depois o ferro, aguardando `2 s` sem movimentar o componente.
+- **Reprovação imediata:** refaça qualquer junta esférica/fosca (*solda fria*) e remova qualquer ponte de estanho entre ilhas adjacentes usando malha dessoldadora ou sugador antes de avançar.
+- **Operação do `DT830B` (Caixa 3):** mantenha a ponta preta fixa em `COM` e a ponta vermelha em `VΩmA`. Utilize `DCV 20` para todas as leituras de tensão contínua (`0` a `20 V`). **Nunca** utilize as escalas de continuidade (`diodo/bipe`) ou resistência (`Ω`) com a fonte `5 V` ou cabo USB conectados.
 
 ---
 
-## 11. Etapa 6 — Passagem Final dos Fios, Lastro e Fechamento da Base (Peças 01 e 05)
+## 5. Mapa Consolidado dos Pontos de Solda (S1 a S6) versus Encaixe Mecânico
 
-Chegamos à união final dos 3 blocos na Base! Acompanhe na **Figura 09** (que mostra tanto a Base virada de cabeça para baixo quanto o trajeto translúcido de todos os fios no totem completo).
+Todo o projeto requer exatamente **6 intervenções de soldagem (`S1` a `S6`)**. Todas as demais interfaces nas placas principais utilizam encaixes mecânicos (`JST 1.25 mm`, `USB-C`, cabeçalhos e chaves DIP).
 
-![Base, Lastro, Prensa-Cabo e Roteamento Completo dos Fios](img/montagem/09_passagem_fios_e_base_01_05.png)
-
-### Passo a Passo na Base (`01_base_e_berco_qr.stl` + `05_tampa_inferior.stl`)
-
-1. **Insira as 4 porcas M3 cativas nas 4 torres de canto da Base (`01`):**
-   - Vire a Peça `01` de cabeça para baixo. Nos 4 cantos internos existem 4 torres com rasgos horizontais de porca (`Z = 9 mm`).
-   - Deslize **4 porcas sextavadas M3** até o fundo desses 4 rasgos (são elas que prenderão a Tampa Inferior `05` no final).
-2. **Parafuse o Mastro (`03 + 04`) sobre a Base (`01`):**
-   - Passe os 3 fios que saem por baixo do Pedestal `04` através do **duto traseiro-esquerdo `16 × 16 mm`** do teto da Base `01`.
-   - Apoie o Pedestal `04` no canto traseiro-esquerdo sobre a Base `01` (alinhando os 4 furos M3).
-   - Por dentro da Base (de baixo para cima), aperte **4× parafusos `M3 × 12 mm`** atravessando o teto da Base até engatar nas 4 porcas inferiores do Pedestal `04`.
-3. **Parafuse o Painel Frontal (`02 + 06`) sobre a Base (`01`):**
-   - Passe os fios que descem pelo rasgo do Painel `02` através do **rasgo `20 × 16 mm`** no teto da Base `01`.
-   - Apoie o Painel `02` sobre a Base `01` (fica com exato `1,0 mm` de folga livre na frente do Pedestal!).
-   - Por dentro da Base (de baixo para cima), aperte **4× parafusos `M3 × 12 mm`** nos 4 furos do painel até engatar nas 4 porcas cativas do piso do Painel `02`.
-4. **Faça todas as ligações finais dentro da Baia Traseira (`102 × 78 × 22 mm`):**
-   - **Link Serial 1-Fio (🟡 Amarelo):** solde o fio **Amarelo** que desceu do mastro (`S3 GPIO 1`) ao fio **Amarelo** que desceu do conector `P3 (IO35)` da CYD e isole com tubo termo-retrátil! *(Se você cortou 1 único fio de `58 cm` inteiriço, basta emendar direto na ponta do cabo JST `P3 IO35`!)*
-   - **Trilho `+5V_SYS` (🔴 Vermelho):** conecte na saída `+5V_SYS` da Placa de Proteção (ou no conector WAGO Vermelho) os **3 fios Vermelhos**: (1) `CYD P1 VIN`, (2) `PN532 VCC`, (3) `ESP32-S3 5V`.
-   - **Trilho `GND` (⚫ Preto):** conecte na saída `GND` da Placa de Proteção (ou no conector WAGO Preto) os **3 fios Pretos**: (1) `CYD P1/P3 GND`, (2) `PN532 GND`, (3) `ESP32-S3 GND`.
-   - **Fixe a Placa de Proteção 5 V** (com o verso isolado com fita isolante!) no teto interno da Baia Traseira usando **fita dupla-face espumada VHB**. *(Se usar Mini-UPS opcional, fixe-o ao lado na mesma baia `102×78×22 mm`.)*
-5. **Passe o cabo de entrada USB-C pelo Labirinto Prensa-Cabo em "S":**
-   - Passe o cabo da fonte `5 V / 3 A` (ou o rabicho do conector USB-C fêmea de painel) pelo **recorte traseiro (`12 × 8 mm`)** da Base `01`.
-   - Enrole o cabo em formato de **"S"** contornando os **3 postes quadrados** logo atrás do recorte! Esse labirinto trava mecanicamente o fio: se um estudante tropeçar ou puxar o cabo na escola, a força trava no plástico e **nunca arranca a solda**!
-6. **Instale o Lastro de `~500 g` na Baia Frontal (`132 × 54 × 22 mm`, sob o Berço QR):**
-   - ⚠️ **REGRA DE SEGURANÇA:** envolva completamente as arruelas, porcas pesadas ou barra de aço (`~500 g` no total) com **2 camadas de fita isolante ou manta de EVA**!
-   - Acomode o pacote bem justo na baia frontal (e prenda com dupla-face ou cola quente para não chacoalhar). A divisória plástica interna mantém o lastro separado da eletrônica da baia traseira.
-7. **Feche a Tampa Inferior (`05_tampa_inferior.stl`) e cole os pés de silicone:**
-   - Faça uma conferência visual geral: nenhum fio esmagado, nenhuma solda desencapada!
-   - Coloque a Tampa `05` (com os **4 rebaixos redondos dos pés virados PARA FORA/BAIXO** e as 2 orelhas alinhadas nas laterais) e aperte **4× parafusos `M3 × 12 mm`**.
-   - Cole os **4 pés de silicone antiderrapante (`Ø12 mm`)** dentro dos 4 rebaixos circulares.
-   - *(Opcional para laboratórios escolares)* Use os **2 furos `Ø4,5 mm` nas orelhas laterais** da Tampa `05` com 2 parafusos para madeira/M4 para fixar o totem permanentemente na bancada!
+| Código | Local / Módulo | Operação Exata com Ferro de Solda | Alternativa Sem Solda? | Referência Visual |
+| :---: | :--- | :--- | :--- | :---: |
+| **`S1`** | **RTC DS3231 (`ZS-042`)** | Dessoldar e remover fisicamente o resistor SMD **`R4`** (marcado `201`) ou o diodo `D1` (`1N4148`) para neutralizar a carga da `CR2032`. | Sim: romper fisicamente `R4` com alicate de corte ESD (Caixa 3), seguido de teste `0,00 V` no `DT830B`. | Prancha 07 |
+| **`S2`** | **Placa de Proteção 5 V (`3 × 3 cm`)** | Soldar `PTC 2,0 A` em série no `+5V`, `TVS SMBJ5.0A` (faixa p/ `+5V`), `470 µF/25V` (Cx 1) e `100 nF` (Cx 1) em paralelo, mais os condutores de entrada USB-C e saída dos 3 ramos. | Parcial: usar `2×` conectores `WAGO 221-415` para distribuir os 3 ramos de saída a partir da placa de proteção. | Prancha 10 |
+| **`S3`** | **Leitor NFC `PN532 V3 Red`** | Soldar a barra de 4 pinos (`GND`, `VCC`, `SDA`, `SCL`) virada para o verso da placa ou soldar os 4 fios diretamente nos furos metalizados. | Não. A placa PN532 é fornecida sem os pinos soldados; encaixar sem solda gera falhas intermitentes no I2C. | Prancha 08 |
+| **`S4`** | **Emenda em Y do Barramento I2C** | Derivar `SDA` (azul) e `SCL` (roxo) do chicote `CYD CN1` para conectar em paralelo `DS3231` e `PN532`, isolando com tubo termo-retrátil (`< 7 cm` total). | Não recomendado no interior do painel (manter o barramento I2C compacto e imune a vibração). | Prancha 11 |
+| **`S5`** | **Filtro Local da `ESP32-S3-CAM`** | Soldar `470 µF/25V` (Cx 1) + `100 nF` (Cx 1) em paralelo junto aos terminais `5V` e `GND` da placa S3 (ou nos fios `22 AWG` imediatamente antes do encaixe). | Não. O desacoplamento local absorve os picos de corrente da câmera OV2640 ao final dos `45 cm` de mastro. | Prancha 12 |
+| **`S6`** | **Driver de Iluminação `BC547` + LEDs 45°** | Montar `Q1 BC547` (Cx 1), resistor `1 kΩ` (Cx 2) na base, `2× 220 Ω` (Cx 1) ou `150 Ω` (Cx 2) nos ânodos dos 2 LEDs brancos (Cx 1) e isolar terminais com termo-retrátil. (Inclui solda do resistor `100 Ω` em série no fio do buzzer passivo se usada a Opção A de áudio.) | Não. Emendas frouxas no cabeçote comprometem a iluminação e podem gerar curto na placa S3. | Prancha 12 / Prancha 11 |
 
 ---
 
-## 12. Etapa 7 — Conferência de Parafusos, 4 Testes no Multímetro e Primeira Ligação
+## 6. Etapa 1 — Preparo Obrigatório de Segurança das Placas (DS3231 e PN532)
 
-Antes de colocar a fonte na tomada pela primeira vez, faça a revisão final pela **Figura 10**!
+Execute integralmente os dois procedimentos abaixo **em bancada isolada**, antes de conectar qualquer placa à CYD ou à fonte definitiva.
 
-![Mapa de Parafusos M3 e Checklist de 4 Testes Obrigatórios](img/montagem/10_mapa_parafusos_e_checklist_testes.png)
+### 6.1 Preparo 1 — Remoção de `R4` no RTC DS3231 (`ZS-042`) [`PONTO DE SOLDA S1`]
 
-### 12.1 Tabela-Resumo dos 28 Parafusos M3 e 16 Porcas M3 (Auditoria Final)
+![Preparo de Segurança 1 — Remoção de R4 no DS3231 ZS-042](img/montagem/07_preparo_seguranca_ds3231_r4.png)
+*Prancha 07 — Identificação do resistor R4 (marcado `201`) e do diodo D1 no módulo DS3231 ZS-042, validação obrigatória de `0,00 V` no suporte vazio via DT830B e inserção correta da pilha CR2032.*
 
-| # | Junta / Peça | Qtd Parafusos | Tamanho Exato | Porcas M3 Cativas | Sentido de Aperto |
-| :-: | :--- | :---: | :---: | :---: | :--- |
-| **1** | **CYD → Painel `02`** *(4 torres internas)* | 4 | **`M3 × 6 mm`** *(+ 1 arruela M3!)* | 0 *(furo cego `3,7 mm`)* | Por trás da CYD (**NÃO usar `M3×10` sem espaçador!**) |
-| **2** | **Tampa Traseira `06` → Painel `02`** | 4 | **`M3 × 8 mm`** | 0 *(furo cego `5,8 mm`)* | Por trás da tampa (todos em `X > 42 mm`) |
-| **3** | **Tampa S3 `07` → Cabeçote `03`** | 4 | **`M3 × 8 mm`** | 0 *(abas `6 mm`)* | De cima para baixo nas 4 abas |
-| **4** | **Base `01` ↔ Painel `02`** | 4 | **`M3 × 12 mm`** | **4** *(no piso do Painel `02`)* | De baixo para cima (por dentro da Base) |
-| **5** | **Base `01` ↔ Pedestal `04`** | 4 | **`M3 × 12 mm`** | **4** *(rasgos inf. Pedestal `04`)* | De baixo para cima (por dentro da Base) |
-| **6** | **Braço `03` ↔ Pedestal `04`** | 4 | **`M3 × 14 mm`** *(ou `M3×12`)* | **4** *(rasgos sup. Pedestal `04`)* | De cima para baixo (pelo flange do Braço) |
-| **7** | **Tampa Inferior `05` ↔ Base `01`** | 4 | **`M3 × 12 mm`** | **4** *(cantos internos Base `01`)* | De baixo para cima (pela tampa inferior) |
-| — | **TOTAL NO TOTEM** | **28 parafusos M3** | — | **16 porcas M3** | *(+ 2 parafusos Ø4 mm opcionais nas orelhas da bancada)* |
+1. **Verifique que a pilha `CR2032` não está inserida** no verso do módulo `DS3231 ZS-042`.
+2. Localize, na face dos componentes (ao lado do chip `DS3231`), o resistor SMD **`R4`** marcado **`201`** (`200 Ω`) em série com o diodo cilíndrico alaranjado **`D1`** (`1N4148`).
+3. **Remova fisicamente `R4`** aquecendo ambas as extremidades com o ferro de solda e deslizando o componente com a pinça ESD (ou rompa cuidadosamente o corpo de `R4` com o alicate de corte ESD da Caixa 3, garantindo ausência de resíduos condutivos entre os pads).
+4. **Validação obrigatória no `DT830B`:** alimente provisoriamente o módulo com `3,3 V` em `VCC` e `0 V` em `GND` (sem a pilha no suporte). Ajuste o `DT830B` para `DCV 20`, encoste a ponta preta na base metálica central (`-`) e a ponta vermelha na presilha superior (`+`) do suporte da pilha.
+   - **Aprovado:** leitura exata de **`0,00 V`**.
+   - **Reprovado:** qualquer leitura `> 0,10 V` indica que o circuito de carga permanece ativo. Não insira a pilha `CR2032` até interromper fisicamente `R4` ou `D1`.
+5. Desligue a alimentação de teste, confirme que a pilha `CR2032` mede `>= 2,95 V` no `DT830B` e encaixe-a com a **face lisa (`+`) voltada para cima**.
 
-### 12.2 Checklist dos 4 Testes Obrigatórios Antes de Ligar na Tomada
-- [ ] **TESTE 1 — Curto-Circuito (DESLIGADO):** Multímetro na escala **BIP** entre `+5V_SYS` e `GND`. Pode dar 1 bip de meio segundo (capacitores carregando) e ficar mudo. **Se apitar contínuo, NÃO ligue na tomada — procure solda encostada ou TVS/capacitor invertido!**
-- [ ] **TESTE 2 — `DS3231` Seguro (`0,00 V`):** Confirmado que `R4` (ou `D1`) foi removido e mediu `0,00 V` no suporte vazio antes de encaixar a `CR2032`.
-- [ ] **TESTE 3 — Tensão da Fonte (`4,85–5,15 V`):** Medido na saída da placa de proteção em `20 V⎓` com a fonte `5 V / 3 A` INMETRO ligada.
-- [ ] **TESTE 4 — `PN532` I2C Seguro (`≤ 3,4 V`):** Chaves DIP em `SEL0=1 (ON)` / `SEL1=0 (OFF)` e medido `SDA → GND` e `SCL → GND ≤ 3,4 V` em 5 V.
+### 6.2 Preparo 2 — Configuração I2C e Teste de Nível Lógico do `PN532 V3 Red` [`PONTO DE SOLDA S3`]
 
-### 12.3 Gravação de Firmware, Primeira Ligação e Calibração (5 Minutos)
+![Preparo de Segurança 2 — Configuração DIP I2C e Validação do PN532 V3 Red](img/montagem/08_preparo_seguranca_pn532_dip.png)
+*Prancha 08 — Soldagem do barramento I2C de 4 pinos (`S3`), ajuste das chaves DIP (`CH1=1/ON`, `CH2=0/OFF`) e validação obrigatória de tensão lógica I2C (`<= 3,40 V`) com o módulo isolado.*
 
-> [!CAUTION]
-> **REGRA DE GRAVAÇÃO USB:** **SEMPRE DESPLUGUE A FONTE EXTERNA `5 V` DA TOMADA** antes de conectar o cabo USB do computador na CYD ou na ESP32-S3! Nunca alimente as placas simultaneamente pela fonte externa e pelo PC.
-
-1. **Gravar a `ESP32-S3-CAM`** (detalhes completos em [firmware-s3/README.md](../../firmware-s3/README.md)):
-   - Conecte o cabo USB-C do PC pela **janela lateral direita** do cabeçote S3 (fonte externa desligada!).
-   - Na Arduino IDE: placa **`ESP32S3 Dev Module`**, **`PSRAM: OPI PSRAM`** (obrigatório para VGA `640×480`!), `USB CDC On Boot: Enabled`, biblioteca `ArduinoJson v7`. Grave [firmware-s3/firmware-s3.ino](../../firmware-s3/firmware-s3.ino).
-   - Desconecte o cabo do PC. *(Não precisa configurar nenhuma senha ou Wi-Fi na S3!)*
-2. **Gravar a `CYD 2.8"`** (detalhes completos em [firmware-cyd/README.md](../../firmware-cyd/README.md)):
-   - Copie [firmware-cyd/User_Setup.h](../../firmware-cyd/User_Setup.h) para a pasta da biblioteca `TFT_eSPI` (garante `#define USE_HSPI_PORT`; se sua placa for `CYD2USB` com tela `ST7789`, descomente o bloco `ST7789_DRIVER`).
-   - Conecte o cabo Micro-USB do PC pela **janela lateral esquerda** do painel (fonte externa desligada!).
-   - Na Arduino IDE: placa **`ESP32 Dev Module`**, `Partition Scheme: Custom` (usa [partitions.csv](../../firmware-cyd/partitions.csv)) e grave [firmware-cyd/firmware-cyd.ino](../../firmware-cyd/firmware-cyd.ino).
-   - Desconecte o cabo do PC.
-3. **Ligue a Fonte `5 V / 3 A` na tomada!**
-   - A CYD emitirá **1 bipe curto** pelo alto-falante, o LED RGB piscará e a tela inicial **DEX0199** aparecerá mostrando no rodapé o status dos módulos: **`CAM S3: OK`**, **`NFC: OK`** e **`RTC: OK`**.
-   - Os 2 LEDs brancos difusos iluminarão suavemente o Berço QR lá embaixo.
-4. **Calibre o Foco da Lente `OV2640` (1 única vez):**
-   - Coloque uma etiqueta QR de `25 × 25 mm` no centro das guias em L do Berço QR.
-   - Com um palito pela janela direita do cabeçote S3, **segure o botão `BOOT` da ESP32-S3 por 3 segundos** (o LED de status da S3 pisca rápido em azul).
-   - Conecte seu celular no Wi-Fi **`DEX-CAM-CAL`** (senha **`dexcal0199`**) e abra **`http://192.168.4.1/`**.
-   - Gire delicadamente o anel rosqueado da lente `OV2640` por baixo (com pinça de ponta fina se vier colado com um pingo de cola de fábrica) até o QR Code ficar super nítido e o preview confirmar a leitura instantânea!
-   - Toque em **Concluir e Desligar Wi-Fi** (a S3 volta para Wi-Fi 100% desligado).
-5. **Calibre o Touch e Configure o Wi-Fi da Escola (Sem Cabo USB!):**
-   - Toque em **`CFG`** na tela da CYD (ou segure o botão **`BOOT`** na janela lateral esquerda da CYD por 3 segundos).
-   - Execute primeiro **Calibrar Touch (4 cantos)**.
-   - Depois abra o **Portal Cativo `DEX0199-SETUP`** (senha **`dex0199setup`**, acesse **`http://192.168.4.1/`** pelo celular) e preencha Wi-Fi, `SERVER_URL`, `API_KEY`, `DEVICE_ID` e `escola_id`. Pronto — o totem já está 100% operacional!
+1. **Solda `S3`:** solde a barra de 4 pinos (`GND`, `VCC`, `SDA`, `SCL`) na fileira inferior do `PN532 V3 Red` com os pinos projetados para o **verso da placa** (mantendo a face frontal da antena totalmente plana para encostar na parede de `1,2 mm` da Peça 02) — ou solde os 4 fios flexíveis diretamente nos furos.
+2. **Seleção das chaves DIP para modo I2C (`0x24`):**
+   - **Chave 1 (`SEL0` / `SET0`):** posição **`1` (`ON`)**.
+   - **Chave 2 (`SEL1` / `SET1`):** posição **`0` (`OFF`)**.
+3. **Validação obrigatória de nível lógico no `DT830B` (na protoboard da Caixa 3, com a CYD desconectada):**
+   - Aplique `+5,0 V` em `VCC` e `0 V` em `GND` do `PN532` (o LED `PWR` vermelho acende).
+   - Com o `DT830B` em `DCV 20` e a ponta preta no `GND`, meça **`SDA -> GND`** e depois **`SCL -> GND`**.
+   - **Aprovado (`<= 3,40 V`, típico `3,25 V` a `3,34 V`):** regulador `3,3 V` interno confirmado. O módulo pode ser alimentado diretamente em `+5V_SYS` e conectado em `CYD IO27`/`IO22`.
+   - **Bloqueado (`> 3,50 V`, típico `4,70 V` a `5,00 V`):** lote clone com *pull-up* direto em `5 V`, incompatível com as portas `3,3 V` do ESP32. Não conecte diretamente à CYD; interponha um módulo regulador externo `AMS1117-3.3` (`5 V -> 3,3 V`) exclusivamente para o `VCC` do `PN532`.
+4. **Restrição absoluta:** nunca alimente o `PN532` pelo pino `3V3` do conector `CN1` da CYD. Os pulsos de RF de `13,56 MHz` atingem `120 mA` e sobrecarregam o regulador `AMS1117` interno da placa CYD.
 
 ---
 
-## 13. Solução de Problemas Comuns (Troubleshooting)
+## 7. Etapa 2 — Pinagem Completa das Placas (CYD 2.8" e ESP32-S3-CAM)
 
-| Sintoma Observado | Causa Mais Provável | Como Resolver Rapidamente |
+Identifique fisicamente cada conector na traseira da CYD e a serigrafia dos GPIOs na placa ESP32-S3-CAM antes de crimpar ou soldar os chicotes.
+
+![Pinagem Completa da CYD 2.8" e da ESP32-S3-CAM](img/montagem/09_pinagem_detalhada_cyd_e_s3.png)
+*Prancha 09 — Mapeamento físico de todos os conectores JST 1.25 mm na traseira da CYD (`P1`, `CN1`, `P3`, `SPK`) e correspondência de GPIOs por modelo de placa ESP32-S3 (`firmware-s3/camera_pins.h`).*
+
+### 7.1 Mapa de Conectores da CYD (`ESP32-2432S028R`)
+
+| Conector | Tipo | Pinos Utilizados | Destino no Totem | Restrição Operacional |
+| :--- | :--- | :--- | :--- | :--- |
+| **`P1`** | JST `1.25 mm` (4 vias) | **`VIN (+5V)`**, **`GND`** | Trilho `+5V_SYS` e `GND` da placa de proteção | Isolar individualmente os 2 fios não utilizados (`TX`, `RX`). **Proibido ligar USB do PC com fonte `5 V` energizada.** |
+| **`CN1`** | JST `1.25 mm` (4 vias) | **`3V3`**, **`IO27 (SDA)`**, **`IO22 (SCL)`**, **`GND`** | `DS3231` (todos) + `PN532` (`SDA`, `SCL`, `GND`) | Confirmar ordem pela serigrafia da PCB com `DT830B` (cores dos cabos JST prontos variam por lote). Pino `3V3` alimenta **somente** o `DS3231`. |
+| **`P3`** | JST `1.25 mm` (4 vias) | **`IO35 (RX2)`**, **`GND`** | `ESP32-S3 TX` (fio amarelo) + `GND` comum | Isolar os 2 fios não utilizados (`IO22`, `IO21`). `IO35` é entrada dedicada (*input-only*). |
+| **`SPK` (`P4`)** | JST `1.25 mm` (2 vias) | Saída BTL `SC8002B` (`GPIO 26`) | Opção A: Buzzer passivo (Cx 1) + `100 Ω` (Cx 2); Opção B: Speaker `8 Ω` (`Ø24 mm`) | Manter `~10 cm` de cabo para abertura da Tampa 06 sem tracionar o conector. |
+
+### 7.2 Mapa de Pinos da `ESP32-S3-CAM` (Conforme `firmware-s3/camera_pins.h`)
+
+| Modelo da Placa (`config.h`) | Alimentação | Saída UART TX (`-> CYD IO35`) | Comando Iluminação (`-> 1 kΩ -> BC547`) | LED Status Onboard | Botão Calibração |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **`CAMERA_MODEL_ESP32S3_EYE`** (padrão: Freenove WROOM-CAM / N16R8 / EYE) | `5V` e `GND` | **`GPIO 1`** | **`GPIO 2`** | `GPIO 48` (WS2812) | `GPIO 0` (`BOOT`) |
+| **`CAMERA_MODEL_XIAO_ESP32S3`** (Seeed XIAO Sense) | `5V` e `GND` | **`GPIO 43` (`D6`)** | **`GPIO 2` (`D1`)** | `GPIO 21` | `GPIO 0` (`BOOT`) |
+| **`CAMERA_MODEL_ESP32S3_CAM_LCD`** | `5V` e `GND` | **`GPIO 1`** | **`GPIO 2`** | — | `GPIO 0` (`BOOT`) |
+
+---
+
+## 8. Etapa 3 — Preparação e Corte do Chicote Elétrico (Cores, Bitolas e Comprimentos)
+
+Corte, decape (`4 mm` nas pontas) e estanhe previamente todos os condutores seguindo o padrão de cores da tabela abaixo. A padronização elimina erros de polaridade durante a integração nas 3 zonas do gabinete.
+
+| Trecho do Chicote | Cor Padrão | Bitola | Comprimento | Origem | Destino | Observação Mecânica |
+| :--- | :--- | :---: | :---: | :--- | :--- | :--- |
+| Entrada `USB-C -> Proteção` | Vermelho / Preto | `22 AWG` | `2 × 6 cm` | Breakout USB-C (`VBUS`/`GND`) | Placa de Proteção (`S2`) | Permanece integralmente na Baia Traseira (Peça 01). |
+| Ramo 1 (`Proteção -> CYD P1`) | Vermelho / Preto | `22 AWG` | `2 × 15 cm` | Placa de Proteção (`+5V_SYS`/`GND`) | `CYD P1` (`VIN`/`GND`) | Sobe pelo rasgo `20 × 16 mm` (Base <-> Painel). |
+| Ramo 2 (`Proteção -> PN532`) | Vermelho / Preto | `24 AWG` | `2 × 20 cm` | Placa de Proteção (`+5V_SYS`/`GND`) | `PN532` (`VCC`/`GND`) | Sobe pelo rasgo `20 × 16 mm` e contorna a borda inferior (fora da zona keep-out). |
+| Ramo 3 (`Proteção -> S3 Mastro`) | Vermelho / Preto | `22 AWG` | `2 × 45 cm` | Placa de Proteção (`+5V_SYS`/`GND`) | `ESP32-S3` (`5V`/`GND`) | **Trançar o par vermelho/preto** ao longo de todo o mastro (reduz indutância e ruído). |
+| Link Serial `UART 1-Fio` | **Amarelo** | `24–26 AWG` | `58 cm` | `ESP32-S3 TX` (`GPIO 1` / `43`) | `CYD P3` (`IO35`) | Desce pelo mastro (`45 cm`), atravessa a base e sobe pelo rasgo `20 × 16 mm` até `P3`. |
+| Barramento `I2C` (`3V3`, `SDA`, `SCL`, `GND`) | Laranja / Azul / Roxo / Preto | `26 AWG` | `4 × 6 cm` (+ ramo `4 cm` p/ DS3231) | `CYD CN1` | `DS3231` (`< 4 cm`) + `PN532` (`< 7 cm`) | Emenda Y (`S4`) apenas em `SDA` e `SCL`; `3V3` laranja vai **somente** ao `DS3231`. |
+| Saída de Áudio (`SPK`) | Verde / Preto | `26 AWG` | `2 × 10 cm` | `CYD SPK` (JST 2 vias) | Buzzer Passivo (+ `100 Ω`) ou Speaker `8 Ω` | Folga obrigatória de `10 cm` para abertura da Tampa 06. |
+| Driver de Iluminação (`S6`) | Vermelho / Verde / Preto | `26 AWG` | `~6 cm` por ramo | `S3 5V`, `GPIO 2`, `GND` | `BC547` + `2× 220 Ω` + `2× LED 5 mm` | Permanece integralmente no interior da cavidade do cabeçote (Peça 03). |
+
+---
+
+## 9. Etapa 4 — Montagem Elétrica por Subsistema (Energia, I2C/Áudio e UART/LEDs)
+
+Monte e valide eletricamente cada um dos **3 subsistemas** separadamente antes de fechá-los no gabinete 3D.
+
+### 9.1 Subsistema 1 — Alimentação 5 V, Proteção e Distribuição em Estrela [`PONTO DE SOLDA S2`]
+
+![Subsistema 1 — Esquema Elétrico e Layout da Placa de Proteção 5 V](img/montagem/10_circuito_alimentacao_protecao_5v.png)
+*Prancha 10 — Esquema elétrico da entrada USB-C até os 3 ramos em estrela (`+5V_SYS`), justificativa de engenharia sobre os itens do Kit GE1 e layout em escala real na placa perfurada `3 × 3 cm`.*
+
+1. Posicione os componentes no lado sem cobre da placa perfurada `3 × 3 cm` conforme a **Prancha 10 (quadro B)**:
+   - **`PTC 2,0 A`:** em série entre o fio `+5 V` do conector USB-C e o trilho `+5V_SYS`.
+   - **`TVS SMBJ5.0A`:** entre `+5V_SYS` e `GND`, com a **faixa clara/prateada conectada ao trilho `+5V_SYS`**.
+   - **Capacitor `470 µF / 25 V` (Caixa 1):** em paralelo entre `+5V_SYS` (perna longa `+`) e `GND` (faixa clara `- - -`).
+   - **Capacitor `100 nF (104) / 50 V` (Caixa 1):** em paralelo entre `+5V_SYS` e `GND` (sem polaridade).
+2. No verso cobreado, forme os trilhos contínuos de `+5V_SYS` e `GND` dobrando os terminais excedentes antes de soldar, mantendo distância mínima de `5 mm` (2 fileiras vazias) entre as duas barras.
+3. Solde a entrada do breakout `USB-C` (`Rd = 5,1 kΩ` em `CC1`/`CC2`) e os **3 ramos de saída em estrela** (`CYD`, `PN532`, `ESP32-S3`) — ou saia com um par `22 AWG` para `2× WAGO 221-415`.
+4. Após validar o funcionamento nos testes da Etapa 7, isole integralmente o verso da placa perfurada com fita isolante ou folha de EVA antes de fixá-la na Baia Traseira da Base 01.
+
+### 9.2 Subsistema 2 — Barramento I2C Curto (`< 7 cm`) e Saída de Áudio [`PONTO DE SOLDA S4`]
+
+![Subsistema 2 — Barramento I2C Interno e Opções de Áudio CYD SPK](img/montagem/11_fiacao_sub_i2c_e_audio.png)
+*Prancha 11 — Interligação pino-a-pino do barramento I2C (`50 kHz`) em Y no interior do Painel Frontal (`S4`) e opções de áudio compatíveis com `ledcWriteTone` (`GPIO 26`).*
+
+1. **Verifique o chicote `CN1` da CYD com o `DT830B`** contra a serigrafia gravada na PCB (`GND`, `IO22`, `IO27`, `3V3`).
+2. **Execute a emenda em Y (`S4`):**
+   - **Laranja (`3V3` da CYD):** conecte **exclusivamente** ao pino `VCC` do `DS3231` (`~4 mA`).
+   - **Azul (`IO27 / SDA`):** solde em Y ligando `CN1` simultaneamente ao `SDA` do `DS3231` e ao `SDA/TXD` do `PN532`. Isole com tubo termo-retrátil.
+   - **Roxo (`IO22 / SCL`):** solde em Y ligando `CN1` simultaneamente ao `SCL` do `DS3231` e ao `SCL/RXD` do `PN532`. Isole com tubo termo-retrátil.
+   - **Preto (`GND`):** conecte `CN1 GND` ao `DS3231 GND`. O `PN532` recebe `VCC` (`+5V_SYS`) e `GND` diretamente pelo par `24 AWG` proveniente da Base.
+3. **Montagem da Saída de Áudio (`CYD SPK / GPIO 26`):**
+   - **Opção A — Kit GE1 da Escola (custo R\$ 0,00):** solde um resistor **`100 Ω`** (Caixa 2) em série com um dos fios do conector JST 2 vias (`SPK`) até o **Buzzer Passivo `5 V`** (Caixa 1, `ge1-buzzer-pass`), isolando as juntas com termo-retrátil.
+   - **Opção B — Alternativa externa:** conecte diretamente o **Mini Alto-Falante `8 Ω / 0,5 W` (`Ø24 mm`)** ao conector `SPK` (não requer resistor em série).
+
+### 9.3 Subsistema 3 — Link UART 1-Fio, Filtro Local S3 e Driver de LEDs `BC547` [`S5` e `S6`]
+
+![Subsistema 3 — Link Serial UART 1-Fio e Driver de Iluminação BC547 em 5 V](img/montagem/12_fiacao_sub_uart_e_leds_bc547.png)
+*Prancha 12 — Chicote do mastro de 3 fios (`+5V`, `GND` trançados + `UART` amarelo), filtro de desacoplamento local `S5` e circuito driver de iluminação 45° em `5 V` utilizando 100% componentes do Kit GE1 (`S6`).*
+
+1. **Filtro Local da ESP32-S3 (`S5`):** solde em paralelo um capacitor **`470 µF / 25 V`** (Caixa 1, positivo `+` no fio vermelho `+5V`, faixa `-` no fio preto `GND`) e um capacitor **`100 nF / 50 V`** (Caixa 1) o mais próximo possível dos pinos `5V` e `GND` da placa `ESP32-S3-CAM`. Isole completamente os terminais expostos.
+2. **Link Serial UART 1-Fio:** conecte o fio **amarelo** (`58 cm`) no pino `TX` da S3 (`GPIO 1` para Freenove/N16R8/EYE/CAM-LCD ou `GPIO 43/D6` para Seeed XIAO). A extremidade inferior será conectada ao pino **`IO35`** do conector `P3` da CYD após a passagem pelo mastro e pela base.
+3. **Driver de Iluminação `45°` em `5 V` (`S6`, 100% Kit GE1):**
+   - Lixe levemente as cúpulas dos **2 LEDs brancos `5 mm`** (Caixa 1) com lixa `400–600` até ficarem uniformemente foscas.
+   - Solde `1× resistor 220 Ω` (Caixa 1 — corrente `9,1 mA/LED`, `18,2 mA` totais) ou `1× 150 Ω` (Caixa 2 — `13,3 mA/LED`, `26,6 mA` totais) no **ânodo (perna longa `+`)** de cada LED e conecte a outra ponta dos dois resistores ao pino **`5V`** (`+5V_SYS`) da ESP32-S3.
+   - Una os **cátodos (pernas curtas `-`)** dos dois LEDs e solde-os ao **Pino 1 — Coletor (`C`)** do transistor **`BC547`** (Caixa 1).
+   - Solde um resistor **`1 kΩ`** (Caixa 2) entre o **`GPIO 2`** da ESP32-S3 e o **Pino 2 — Base (`B`)** do `BC547` (drenando apenas `2,6 mA` do GPIO).
+   - Solde o **Pino 3 — Emissor (`E`)** do `BC547` ao **`GND`** da ESP32-S3.
+   - Envolva cada ramo e o encapsulamento do transistor em tubo termo-retrátil para impedir qualquer contato com a blindagem metálica da ESP32-S3.
+
+---
+
+## 10. Etapa 5 — Diagrama Mestre de Interconexão das 3 Zonas do Gabinete
+
+Utilize o mapa consolidado abaixo para auditar integralmente todas as conexões entre a **Zona 1 (Base)**, a **Zona 2 (Painel Frontal)** e a **Zona 3 (Cabeçote Óptico)** antes da montagem mecânica final.
+
+![Diagrama Mestre de Interconexão das 3 Zonas do Totem DEX0199](img/montagem/13_arquitetura_fiacao_mestre.png)
+*Prancha 13 — Arquitetura completa de interconexão das 3 zonas físicas do gabinete 3D, com código padronizado de cores, bitolas AWG e marcação de pontos `[SOLDA S1..S6]`, `[ENCAIXE]` e itens `(Cx 1/2/3)` do Kit GE1.*
+
+---
+
+## 11. Etapa 6 — Montagem Mecânica no Gabinete 3D e Mapa dos 28 Parafusos M3
+
+Execute a montagem mecânica na ordem exata dos 3 subconjuntos abaixo. A inserção prévia das **16 porcas M3 cativas** antes da fixação das placas evita retrabalho.
+
+### 11.1 Subconjunto 1 — Painel Frontal e Tampa Traseira (Peças `02` e `06`)
+
+![Montagem Mecânica 3D — Painel Frontal e Tampa Traseira (Peças 02 e 06)](img/montagem/14_montagem_3d_painel_02_06.png)
+*Prancha 14 — Sequência de montagem interna da Peça 02 (4 porcas M3, CYD com M3×6 + arruela, PN532, DS3231 e descida dos fios pelo rasgo `20 × 16 mm`) e fechamento da Tampa Traseira 06.*
+
+1. **Insira as 4 porcas M3 cativas** nos 4 bolsos hexagonais das torres de piso da Peça 02 (auxilie com a pinça ESD da Caixa 3; um ponto mínimo de cola instantânea na borda externa evita deslocamento durante o aperto pela Base).
+2. **Fixe a placa CYD 2.8"** sobre as 4 torres frontais (`78 × 42 mm`), com a porta Micro-USB e o slot microSD voltados para as janelas da **lateral esquerda (`-X`)**.
+   - **Restrição geométrica crítica (ver Prancha 04):** utilize **`4× parafusos M3 × 6 mm` com `1 arruela M3` sob cada cabeça** (ou `M3 × 5 mm` sem arruela). A profundidade útil total (PCB `1,6 mm` + furo cego `3,7 mm`) é de **`5,3 mm`**. Parafusos `M3 × 10 mm` sem espaçador atingirão o fundo e perfurarão a face frontal do painel.
+3. **Acomode o `PN532 V3 Red`** no bolso direito, com a face da antena totalmente encostada na parede frontal lisa de `1,2 mm`. Mantenha a zona *keep-out* de `22,55 mm` entre a CYD e o PN532 totalmente livre de fios e peças metálicas.
+4. **Encaixe o `DS3231` (com `R4` removido e `CR2032` instalada)** no berço vertical central, com o suporte da pilha voltado para trás (`+Y`, facilitando a troca futura ao abrir a Tampa 06).
+5. **Plugue os conectores JST (`CN1`, `P1`, `P3`, `SPK`)** na CYD e passe o chicote de saída (`+5V_SYS` e `GND` da CYD, `+5V_SYS` e `GND` do PN532 e fio amarelo `UART IO35`) para baixo pelo **rasgo de cabos `20 × 16 mm`**.
+6. **Monte o áudio na Tampa 06:** encaixe o **Buzzer Passivo `5 V` (Cx 1)** centralizado com um anel de EVA no alojamento `Ø24,6 mm` (ou encaixe diretamente o mini alto-falante `8 Ω / Ø24 mm`). Feche a Peça 06 sobre a Peça 02 com **`4× parafusos M3 × 8 mm`** (autorroscantes, sem porcas). Os dois dedos poliméricos da tampa travam automaticamente o `PN532` contra a parede frontal.
+
+### 11.2 Subconjunto 2 — Pedestal, Braço e Cabeçote ESP32-S3 (Peças `04`, `03` e `07`)
+
+![Montagem Mecânica 3D — Pedestal, Braço e Cabeçote ESP32-S3 (Peças 04, 03 e 07)](img/montagem/15_montagem_3d_mastro_e_cabecote_04_03_07.png)
+*Prancha 15 — Inserção das 8 porcas M3 cativas no Pedestal 04, roteamento e amarração do chicote de 3 fios na canaleta do Braço 03 e acomodação óptica/elétrica no cabeçote S3 + Tampa 07.*
+
+1. **Insira 8 porcas M3 cativas no Pedestal 04:** 4 nos rasgos laterais inferiores (`Z = 33 mm`, receberão os parafusos vindos da Base 01) e 4 nos rasgos superiores (`Z = 52 mm`, receberão os parafusos do Braço 03).
+2. **Passe o chicote do mastro (par trançado vermelho/preto `22 AWG` + fio amarelo `UART`)** subindo pelo duto central `16 × 16 mm` do Pedestal 04, entrando pela canaleta traseira `10 × 10 mm` do Braço 03 e atravessando o portal `10 × 10 mm` até a cavidade do cabeçote.
+3. **Fixe o chicote nos 3 entalhes do mastro** (`Z = 95`, `135` e `175 mm`) usando abraçadeiras de nylon `2,5 mm` ou tiras de velcro da Caixa 3 do Kit GE1.
+4. **Acomode a eletrônica óptica no Cabeçote 03:**
+   - Encaixe o corpo da lente **`OV2640`** no **colar óptico `8,4 × 8,4 mm`**, apontada verticalmente para baixo sobre o cone de 45°, sem formar vincos agudos no cabo flat laranja.
+   - Insira os **2 LEDs brancos `5 mm`** (cúpulas lixadas) nos dois túneis inclinados a 45° (`Ø5,4 mm`), mantendo as cúpulas rentes à saída inferior.
+   - Acomode a placa **`ESP32-S3-CAM`** na cavidade (`66 × 38 × 26 mm`) com a porta **USB-C** e o botão **`BOOT`** alinhados com a janela lateral direita (`+X`). Acomode o filtro local `S5` e o circuito `BC547` (`S6`), totalmente isolados em termo-retrátil, no espaço livre ao lado da placa.
+5. **Feche a Tampa Superior 07** (venezianas `1,8 mm`) sobre as 4 abas do cabeçote usando **`4× parafusos M3 × 8 mm`** (sem porcas).
+6. **Una o Braço 03 ao Pedestal 04** apertando **`4× parafusos M3 × 14 mm`** (ou `M3 × 12 mm`) de cima para baixo através da flange `42 × 42 × 5 mm` até as 4 porcas superiores do Pedestal 04.
+
+### 11.3 Subconjunto 3 — Base, Lastro, Integração Final e Mapa dos 28 Parafusos M3 (Peças `01` e `05`)
+
+![Base 01, Lastro, Mapa dos 28 Parafusos M3 e Checklist de 4 Testes no DT830B](img/montagem/16_montagem_3d_base_fios_e_parafusos_01_05.png)
+*Prancha 16 — Interior da Base 01 invertida (baia frontal de lastro, baia traseira de proteção 5 V, labirinto prensa-cabo em S e 4 porcas cativas), auditoria dos 28 parafusos M3 / 16 porcas M3 e os 4 testes obrigatórios no DT830B.*
+
+1. **Insira 4 porcas M3 cativas** nas 4 torres de canto da Base 01 (que receberão a Tampa Inferior 05).
+2. **Fixe o Subconjunto do Painel (`02`+`06`) à Base 01:** passe os chicotes pelo rasgo `20 × 16 mm`, assente o painel sobre o topo plano (`Z = 28,0 mm`) e aperte **`4× parafusos M3 × 12 mm`** por dentro da Base 01 até as 4 porcas cativas do Painel 02.
+3. **Fixe o Subconjunto do Mastro (`04`+`03`+`07`) à Base 01:** passe o chicote de 3 fios pelo duto traseiro-esquerdo `16 × 16 mm` e aperte **`4× parafusos M3 × 12 mm`** por dentro da Base 01 até as 4 porcas inferiores do Pedestal 04.
+4. **Conclua a fiação na Baia Traseira:**
+   - Conecte os 3 ramos de energia (`CYD`, `PN532`, `S3`) à placa de proteção `5 V` (`S2`) e fixe-a com fita dupla-face VHB (verso totalmente isolado).
+   - Emende (ou conecte) o **fio amarelo `UART`** vindo do duto do mastro ao fio amarelo `IO35` descendo do rasgo do painel (caso não tenha passado um condutor contínuo de `58 cm`), isolando com termo-retrátil.
+   - Passe o cabo da fonte `USB-C` pelo recorte traseiro `12 × 8 mm` e serpenteie-o integralmente pelo **labirinto prensa-cabo em S** para alívio mecânico de tração.
+5. **Execute os 4 testes obrigatórios da Etapa 7 ANTES de fechar a Tampa Inferior 05.**
+6. **Instale o lastro e feche a Base:** envolva completamente o lastro metálico (`~500 g`) em fita isolante ou espuma EVA para eliminar folgas sonoras e risco de contato elétrico, aloje-o na **Baia Frontal** (sob o berço QR), feche a **Tampa Inferior 05** com **`4× parafusos M3 × 12 mm`** e cole os **4 pés de silicone (`Ø12 mm`)** nos rebaixos inferiores. Em bancadas de alto tráfego, utilize as **2 orelhas laterais (`Ø4,5 mm`)** da Peça 05 para ancoragem fixa.
+
+### 11.4 Auditoria Consolidada de Fixadores (28 Parafusos M3 + 16 Porcas M3)
+
+| Junta Estrutural | Qtd | Parafuso M3 Exato | Porcas M3 Cativas | Observação Dimensional (CAD v2.0) |
+| :--- | :---: | :--- | :---: | :--- |
+| **CYD -> Painel 02** | 4 | **`M3 × 6 mm` + arruela M3** | 0 | Furo cego `3,7 mm` + PCB `1,6 mm` = `5,3 mm` máx. |
+| **Tampa 06 -> Painel 02** | 4 | **`M3 × 8 mm`** | 0 | Autorroscante no polímero; todos em `X > 42 mm` (manutenção sem remover mastro). |
+| **Tampa 07 -> Cabeçote 03** | 4 | **`M3 × 8 mm`** | 0 | 4 abas externas (espessura `6 mm`). |
+| **Base 01 <-> Painel 02** | 4 | **`M3 × 12 mm`** | 4 | Aperto por dentro da Base 01; porcas nas torres do piso da Peça 02. |
+| **Base 01 <-> Pedestal 04** | 4 | **`M3 × 12 mm`** | 4 | Aperto por dentro da Base 01; porcas nos rasgos inferiores (`Z = 33 mm`). |
+| **Braço 03 <-> Pedestal 04** | 4 | **`M3 × 14 mm`** (ou `12 mm`) | 4 | Aperto de cima para baixo pela flange; porcas nos rasgos superiores (`Z = 52 mm`). |
+| **Tampa 05 <-> Base 01** | 4 | **`M3 × 12 mm`** | 4 | 4 torres de canto internas da Base 01. |
+| **Total Geral** | **28** | **4 medidas padronizadas** | **16** | **0 insertos térmicos de latão necessários.** |
+
+---
+
+## 12. Etapa 7 — Validação Elétrica Pré-Energização no Multímetro DT830B
+
+Nenhuma placa pode ser energizada definitivamente antes de aprovar os **4 testes abaixo** com o multímetro **`DT830B` (Caixa 3 do Kit GE1)**.
+
+| # | Teste | Estado da Fonte | Escala DT830B | Pontos de Medição | Critério de Aprovação | Ação em Caso de Reprovação |
+| :---: | :--- | :--- | :---: | :--- | :--- | :--- |
+| **1** | **Ausência de curto no barramento `5 V`** | **DESLIGADA** (cabo USB-C desconectado) | Continuidade / Diodo (Bipe) | Ponta vermelha em `+5V_SYS`, ponta preta em `GND` | Pode emitir bipe breve (< `0,5 s`, carga dos capacitores `470 µF`) e silenciar; visor mostra resistência crescente ou `1`. | Bipe contínuo indica curto: verifique imediatamente polaridade do `TVS SMBJ5.0A` (faixa p/ `+5V`), capacitores `470 µF` (faixa p/ `GND`) e pontes de solda em `S2`/`S5`. |
+| **2** | **Neutralização do `DS3231` (`R4`)** | `3,3 V` apenas no `DS3231`, suporte **vazio** | `DCV 20` | Vermelha na presilha (`+`), preta na base central (`-`) | **`0,00 V`** exatos. | Não insira a `CR2032`; confirme a remoção completa de `R4` (`201`) ou `D1`. |
+| **3** | **Tensão regulada `+5V_SYS`** | Fonte `5 V / 3 A` **LIGADA**; `CYD` e `S3` **desplugadas** | `DCV 20` | Vermelha no trilho `+5V_SYS`, preta em `GND` | **`4,85 V` a `5,15 V`** (valor estável). | Se `0,00 V`: conferir breakout USB-C (`Rd = 5,1 kΩ`) e `PTC`. Se `< 4,80 V` ou `> 5,25 V`: substituir a fonte. |
+| **4** | **Nível lógico `I2C` do `PN532`** | `PN532` isolado em `5 V`, DIP `1/0`; `CYD` **desplugada** | `DCV 20` | `SDA -> GND` e `SCL -> GND` | **`<= 3,40 V`** em ambos os pinos. | Se `> 3,50 V`: não conectar à CYD; alimentar `PN532` via regulador `AMS1117-3.3` externo. |
+
+Após aprovar integralmente os 4 testes, desligue a fonte `5 V`, conecte os chicotes definitivos de `CYD`, `PN532` e `ESP32-S3`, inspecione visualmente se não há condutores comprimidos e realize a primeira energização.
+
+---
+
+## 13. Etapa 8 — Gravação de Firmware, Calibração Óptica e Provisionamento
+
+> **Regra de Segurança de Gravação:** nunca conecte o cabo USB do computador à CYD ou à ESP32-S3 enquanto a fonte principal `5 V / 3 A` do totem estiver ligada na tomada. Desconecte a fonte da tomada antes de gravar qualquer placa.
+
+### 13.1 Gravação da Estação Óptica (`firmware-s3/`)
+
+1. Conecte o cabo **USB-C de dados** na janela lateral direita (`+X`) do cabeçote S3 (fonte do totem desconectada).
+2. Abra [firmware-s3/firmware-s3.ino](../../firmware-s3/firmware-s3.ino) na Arduino IDE e verifique o modelo da placa em [firmware-s3/config.h](../../firmware-s3/config.h) (padrão: `CAMERA_MODEL_ESP32S3_EYE`).
+3. Configure **Board: `ESP32S3 Dev Module`** e **`PSRAM: OPI PSRAM`** (obrigatório para captura `VGA 640×480` com `quirc float32`) e grave o firmware. Consulte os detalhes completos em [firmware-s3/README.md](../../firmware-s3/README.md).
+4. **Calibração do foco óptico:** energize o totem pela fonte `5 V / 3 A`, posicione uma etiqueta QR de **`25 × 25 mm`** sobre o berço da Base 01, mantenha o botão **`BOOT` (`GPIO 0`)** da ESP32-S3 pressionado por `3 s` pela janela direita para abrir a rede temporária **`DEX-CAM-CAL`** (senha `dexcal0199`), acesse `http://192.168.4.1/`, gire suavemente o anel frontal da lente `OV2640` até máxima nitidez e reinicie a placa (o Wi-Fi da S3 retorna permanentemente ao modo `OFF`).
+
+### 13.2 Gravação e Provisionamento do Terminal Kiosk (`firmware-cyd/`)
+
+1. Copie [firmware-cyd/User_Setup.h](../../firmware-cyd/User_Setup.h) (que contém `#define USE_HSPI_PORT` obrigatório) para o diretório da biblioteca `TFT_eSPI`.
+2. Instale as bibliotecas `TFT_eSPI`, `XPT2046_Touchscreen`, `Adafruit PN532`, `Adafruit BusIO`, `RTClib` e `ArduinoJson` (v7+), selecione a tabela de partições [firmware-cyd/partitions.csv](../../firmware-cyd/partitions.csv) e grave [firmware-cyd/firmware-cyd.ino](../../firmware-cyd/firmware-cyd.ino) via porta **Micro-USB** na lateral esquerda (`-X`) da CYD (com a fonte `5 V` desligada). Consulte [firmware-cyd/README.md](../../firmware-cyd/README.md).
+3. Desconecte o cabo Micro-USB e ligue a fonte `5 V / 3 A` do totem.
+4. **Critério de aprovação na energização:** o totem deve emitir `1` bipe curto de inicialização, exibir a interface DEX0199 estável na tela `2.8"` e reportar **`S3:OK`**, **`NFC:OK`** e **`RTC HH:MM`** (horário válido) na barra de status inferior.
+5. **Provisionamento via Portal Cativo:** mantenha pressionado o botão físico **`BOOT` (`GPIO 0`)** da CYD por `3 s` para abrir o menu de manutenção, conectar-se à rede **`DEX0199-SETUP`**, configurar Wi-Fi escolar, `SERVER_URL`, `API_KEY`, `DEVICE_ID` e `escola_id`, e concluir a calibração de 4 pontos do touchscreen.
+6. **Validação com etiqueta da escola:** aproxime uma das 4 etiquetas **NFC NTAG (`13,56 MHz`) das Caixas 1–3 do Kit GE1** da zona NFC lisa à direita do painel e confirme a detecção imediata.
+
+---
+
+## 14. Diagnóstico Técnico de Falhas Comuns
+
+| Sintoma Observado | Causa Provável | Ação Corretiva Objetiva |
 | :--- | :--- | :--- |
-| **Nada liga / fonte desarma / PTC esquenta** | Curto-circuito entre `+5V` e `GND`, ou **Diodo TVS `SMBJ5.0A` soldado invertido** | Desligue imediatamente da tomada! Meça continuidade (`BIP`) entre `+5V_SYS` e `GND`. Confirme que a **faixa do TVS está no `+5V`** e a **faixa branca do `470 µF` está no `GND`**. |
-| **Tela CYD acende toda branca ou com cores invertidas** | `User_Setup.h` não copiado para a biblioteca `TFT_eSPI`, ou placa é `CYD2USB` (`ST7789`) | Substitua `Documents\Arduino\libraries\TFT_eSPI\User_Setup.h` pelo [User_Setup.h](../../firmware-cyd/User_Setup.h) do projeto. Se for `CYD2USB`, descomente `ST7789_DRIVER` + `TFT_INVERSION_ON`. |
-| **Toque na tela clica no lugar errado ou espelhado** | Touch ainda sem calibração salva na NVS | Segure o botão **`BOOT`** da CYD por 3 s (pela janela esquerda) e rode **Calibrar Touch (4 pontos)**. |
-| **Rodapé mostra `NFC: OFF` ou não lê crachá** | 1) Chaves DIP do `PN532` erradas; 2) `SDA`/`SCL` trocados; 3) Fio do `CN1` na ordem errada; 4) Metal perto da antena | Confirme DIP **`SEL0=1 (ON)` / `SEL1=0 (OFF)`**; confira no `CN1` com multímetro se `IO27 → SDA` e `IO22 → SCL` (sem inverter!); confirme `+5V` no `VCC` do `PN532`. |
-| **Rodapé mostra `RTC: OFF` ou hora reseta ao desligar** | `SDA`/`SCL` invertidos, falta de `3V3` no `DS3231`, ou pilha `CR2032` invertida/fraca | Confirme `3,3 V` entre `VCC` e `GND` do `DS3231` (fio Laranja de `CN1`), e pilha `CR2032` com face lisa `+` virada para cima (`> 2,9 V`). |
-| **Rodapé mostra `CAM S3: OFF` (sem leitura de QR)** | 1) Fio Amarelo ligado no pino errado da S3 (`GPIO 1` vs `GPIO 43` na XIAO); 2) Fio Amarelo fora do `IO35` no conector `P3`; 3) Falta de `GND` comum | Verifique se a S3 está ligada (`5 V` medidos na placa S3). Confirme continuidade do fio Amarelo entre `S3 GPIO 1` (ou `43`) e `CYD P3 IO35`, e `GND` comum entre S3 e CYD. |
-| **Câmera ligada (`CAM S3: OK`), mas não decodifica QR** | Lente `OV2640` fora de foco de fábrica ou PSRAM desabilitada na gravação | Segure `BOOT` da S3 por 3 s → `DEX-CAM-CAL` → `http://192.168.4.1/` e ajuste o foco girando a lente até a imagem ficar nítida. Confirme **`PSRAM: OPI PSRAM`** ao gravar! |
-| **LEDs brancos do cabeçote S3 não acendem ou ficam fracos** | 1) LED soldado invertido (`+` e `-`); 2) Lote de LED branco exige `Vf ≥ 3,2 V` | Confira se a **perna longa (`+`)** está ligada ao resistor de `150 Ω` e a **perna curta (`-`)** ao `GND`. Se acenderem muito fracos em `GPIO 2` (`3,3 V`), ligue o lado positivo dos resistores de `150 Ω` direto no pino **`5V`** da S3. |
-| **Sem bipe sonoro ao tocar na tela / ler crachá** | Plugue `SPK` solto ou encaixado no conector errado | Confirme que o mini alto-falante `8 Ω` está plugado no conector de **2 pinos `SPK`/`P4`** na lateral da CYD. |
-| **CYD reinicia sozinha ao conectar Wi-Fi ou ler NFC** | Fonte fraca (`< 2 A`), cabo USB muito fino ou falta dos capacitores `470 µF` | Use fonte certificada **`5 V / 3 A`**, fios **`22 AWG`** na energia e confirme os capacitores **`470 µF / 16 V`** na placa de proteção e na ponta da S3. |
+| **Tela branca ou sem imagem na CYD** | `User_Setup.h` não copiado para a biblioteca `TFT_eSPI` ou driver `ST7789` (placa `CYD2USB`). | Substituir `User_Setup.h` pelo arquivo em `firmware-cyd/User_Setup.h` (com `USE_HSPI_PORT`); se placa `CYD2USB`, descomentar `ST7789_DRIVER`. |
+| **Barra de status indica `NFC:ERRO`** | Chaves DIP do `PN532` fora de `1/0`, `SDA`/`SCL` invertidos ou alimentação ligada em `3V3` da CYD. | Confirmar DIP `CH1=1 (ON)` e `CH2=0 (OFF)`; validar `VCC = +5V_SYS` e continuidade de `IO27 -> SDA` e `IO22 -> SCL` com `DT830B`. |
+| **Barra de status indica `RTC:--:--` ou relógio zera ao desligar** | `SDA`/`SCL` invertidos, `CR2032` descarregada (`< 2,90 V`) ou inserida invertida. | Confirmar polaridade `+` para cima na `CR2032`, tensão `>= 2,95 V` no `DT830B` e integridade do cabo I2C (`< 4 cm`). |
+| **Barra de status indica `S3:OFF` ou `S3:CAM!`** | Fio amarelo `UART` solto, conectado fora de `IO35` (`P3`), pino `TX` errado para o modelo da S3 ou cabo flat da OV2640 mal encaixado. | Validar continuidade entre `S3 GPIO 1` (ou `GPIO 43` na XIAO) e `CYD P3 IO35`, `GND` comum e encaixe da trava preta do conector FPC da câmera. |
+| **Câmera S3 reinicia ciclicamente (*brownout*)** | Falta do filtro local `S5` (`470 µF` + `100 nF`), fio muito fino no mastro ou fonte fraca. | Verificar solda do filtro `S5` junto aos pinos `5V`/`GND` da S3, uso de fio `22 AWG` trançado e leitura `4,85–5,15 V` na ponta superior do mastro. |
+| **QR Code não lê ou lê apenas de perto** | Lente `OV2640` fora de foco, PSRAM desabilitada na compilação ou reflexo especular na etiqueta. | Recompilar com `PSRAM: OPI PSRAM`, recalibrar foco via `DEX-CAM-CAL` em `d = 175 mm`, confirmar cúpula lixada dos LEDs 45° e usar etiqueta em papel fosco. |
+| **LEDs do cabeçote não acendem** | Inversão dos terminais do `BC547` (`C`/`B`/`E`), LED invertido ou resistor de base ausente/aberto. | Conferir pinagem `TO-92` na Prancha 06 (`1=C, 2=B, 3=E` olhando a face plana), polaridade dos LEDs e `3,3 V` em `GPIO 2` durante captura. |
+| **Sem áudio ou som contínuo de tom único** | Instalado o buzzer **ativo** da Caixa 1 em vez do buzzer **passivo**, ou plugue `SPK` desconectado. | Substituir pelo **Buzzer Passivo `5 V`** (`ge1-buzzer-pass`) com `100 Ω` em série (ou instalar Mini Alto-Falante `8 Ω`). |
+| **Buzzer/speaker gera ruído ou CYD aquece** | Backlight fixo em 100% ou curto parcial no `SPK`. | Confirmar firmware v3.0 (dimmer PWM `GPIO 21` reduz brilho para 25% em `60 s`) e resistor `100 Ω` em série na Opção A. |

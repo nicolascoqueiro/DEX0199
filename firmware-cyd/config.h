@@ -3,11 +3,11 @@
 // =====================================================================
 // Configuracao Padrao (Fallback) do Terminal Kiosk CYD v3.0
 //
-// BINARIO UNIVERSAL PARA AS 18 ESCOLAS DO DF (ZERO RECOMPILACAO):
+// BINARIO UNIVERSAL (ZERO RECOMPILACAO POR UNIDADE ESCOLAR):
 //   Os valores abaixo sao usados APENAS se a memoria NVS ("dex0199")
 //   estiver vazia. Em campo, configure Wi-Fi, Servidor, API Key,
 //   Device ID, Escola ID e Calibracao de Touch direto pelo Portal Cativo
-//   (toque em "CFG" na tela de login ou segure BOOT GPIO 0 por 3 s).
+//   (segure o botao fisico BOOT / GPIO 0 por 3 s).
 // =====================================================================
 
 // Fallback de rede Wi-Fi (deixe vazio em producao para configurar pelo Portal)
